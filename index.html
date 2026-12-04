@@ -10,49 +10,145 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CSS">
-<meta name="theme-color" content="#1A4396">
+<meta name="theme-color" content="#0B1B33">
 <style>
-  :root { --navy:#1A4396; --ink:#17212B; --mute:#5B6B7B; --line:#DDE4EC; --bg:#F3F6FA; --card:#fff; --blue:#2E6FBF; }
+  :root { --ink:#14202E; --mute:#5E6E80; --line:#E3E9F0; --bg:#EEF2F7; --card:#FFFFFF; --blue:#2563EB; --navy:#0B1B33; --shadow:0 1px 2px rgba(15,30,60,.06), 0 6px 18px rgba(15,30,60,.06); }
   @media (prefers-color-scheme: dark) {
-    :root { --ink:#E8EEF4; --mute:#9FB0C0; --line:#2A3A4B; --bg:#0B1620; --card:#132333; --blue:#6AA6EA; }
+    :root { --ink:#E7EDF5; --mute:#97A8BB; --line:#223247; --bg:#08121E; --card:#0F1D2E; --blue:#5B8DEF; --shadow:none; }
   }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--navy); color:#fff; padding:22px 16px; }
-  header h1 { margin:0; font-size:21px; }
-  header p { margin:4px 0 0; font-size:13px; opacity:.8; }
-  main { max-width:760px; margin:0 auto; padding:16px; }
-  h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:22px 4px 8px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
-  a.app { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; text-decoration:none; color:inherit; }
-  a.app:hover, a.app:focus-visible { border-color:var(--blue); outline:none; }
-  a.app b { display:block; font-size:16px; }
-  a.app span { display:block; font-size:12.5px; color:var(--mute); margin-top:3px; }
-  .ln { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+
+  /* ---------- header: logo, title, the route line ---------- */
+  header { position:relative; overflow:hidden; color:#fff; background: radial-gradient(1200px 400px at 85% -10%, #1E4FD8 0%, transparent 60%), linear-gradient(160deg, #0B1B33 0%, #10284D 100%); padding:26px 18px 54px; }
+  .hwrap { max-width:980px; margin:0 auto; position:relative; z-index:1; display:flex; align-items:center; gap:16px; }
+  .logo { width:64px; height:64px; flex:none; filter: drop-shadow(0 6px 16px rgba(37,99,235,.45)); }
+  .logo svg { width:100%; height:100%; display:block; }
+  .titles { flex:1; min-width:0; }
+  .eyebrow { font-size:11px; letter-spacing:.16em; text-transform:uppercase; opacity:.7; }
+  h1 { margin:2px 0 0; font-size:clamp(20px, 4.4vw, 28px); font-weight:800; letter-spacing:-.01em; }
+  .clock { text-align:right; font-variant-numeric:tabular-nums; }
+  .clock b { display:block; font-size:24px; font-weight:800; }
+  .clock span { font-size:12px; opacity:.75; }
+  .route { position:absolute; left:0; right:0; bottom:16px; height:30px; opacity:.55; }
+  @media (max-width:560px) { .clock { display:none; } .logo { width:52px; height:52px; } }
+
+  main { max-width:980px; margin:-34px auto 0; padding:0 16px 10px; position:relative; z-index:2; }
+
+  /* ---------- search ---------- */
+  .search { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; box-shadow:var(--shadow); }
+  .search input { flex:1; border:0; outline:none; background:transparent; color:inherit; font-size:16px; }
+  .search kbd { font-size:11px; color:var(--mute); border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+
+  /* ---------- top row: late trains + quick links ---------- */
+  .top { display:grid; grid-template-columns: 1fr; gap:12px; margin-top:12px; }
+  @media (max-width:760px) { .top { grid-template-columns:1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:var(--shadow); min-width:0; }
+  .panel h3 { margin:0 0 8px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); display:flex; align-items:center; gap:8px; }
   .ln-head { font-size:11px; color:var(--mute); margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; }
-  .ln-head a { color:var(--blue); text-decoration:none; white-space:nowrap; }
-  .ln-win { height:76px; overflow-y:auto; scrollbar-width:none; }          /* 4 lines; scrolls by itself */
+  .ln-head a { color:var(--blue); text-decoration:none; white-space:nowrap; font-weight:600; }
+  .ln-win { height:76px; overflow-y:auto; scrollbar-width:none; }
   .ln-win::-webkit-scrollbar { display:none; }
   .ln-row { display:grid; grid-template-columns:36px 44px 1fr auto; gap:6px; font-size:12px; line-height:19px; height:19px; white-space:nowrap; }
   .ln-row span:nth-child(3) { overflow:hidden; text-overflow:ellipsis; }
-  .ln-row b { font-weight:800; } .ln-late { color:#d33; font-weight:800; }
+  .ln-row b { font-weight:800; } .ln-late { color:#DC2626; font-weight:800; }
   .ln-note { font-size:12px; color:var(--mute); }
-  footer { text-align:center; font-size:12px; color:var(--mute); padding:22px 16px 30px; }
   .chips { display:flex; flex-wrap:wrap; gap:4px; }
-  a.chip { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:3px 7px; font-size:11px; font-weight:600; text-decoration:none; color:inherit; white-space:nowrap; }
+  a.chip { background:transparent; border:1px solid var(--line); border-radius:999px; padding:3px 9px; font-size:11px; font-weight:700; text-decoration:none; color:inherit; white-space:nowrap; }
   a.chip:hover, a.chip:focus-visible { border-color:var(--blue); color:var(--blue); outline:none; }
+  .hint { font-size:11px; color:var(--mute); margin:-2px 0 6px; }
+
+  /* ---------- sections and tiles ---------- */
+  .sec { margin-top:22px; }
+  .sec h2 { display:flex; align-items:center; gap:8px; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--mute); margin:0 2px 10px; }
+  .sec h2 .dot { width:10px; height:10px; border-radius:50%; background:var(--acc); box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
+  a.app { position:relative; display:grid; grid-template-columns:42px 1fr; grid-template-rows:auto auto; column-gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:inherit; box-shadow:var(--shadow); transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+  a.app::before { content:''; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:var(--acc); opacity:.9; }
+  a.app:hover, a.app:focus-visible { transform:translateY(-2px); border-color:var(--acc); outline:none; }
+  a.app i { grid-row:1 / 3; width:42px; height:42px; border-radius:12px; display:grid; place-items:center; font-style:normal; font-size:21px; background: color-mix(in srgb, var(--acc) 12%, transparent); }
+  a.app b { font-size:15px; font-weight:700; }
+  a.app span { font-size:12px; color:var(--mute); line-height:1.35; }
+  .ql summary { list-style:none; cursor:pointer; }
+  .ql summary::-webkit-details-marker { display:none; }
+  .ql summary h2 { margin-bottom:10px; }
+  .ql-sub { text-transform:none; letter-spacing:0; font-weight:400; opacity:.8; }
+  .ql-car { margin-left:auto; transition:transform .15s; font-size:14px; }
+  .ql[open] .ql-car { transform:rotate(90deg); }
+  .ql summary:hover h2 { color:var(--blue); }
+  .hidden { display:none !important; }
+  .none { text-align:center; color:var(--mute); padding:30px 0; }
+
+  footer { max-width:980px; margin:26px auto 0; padding:18px 16px 30px; display:flex; align-items:center; gap:10px; justify-content:center; font-size:12px; color:var(--mute); }
+  footer svg { width:18px; height:18px; }
 </style>
 </head>
 <body>
 <header>
-  <h1 style="display:flex;align-items:center;gap:12px"><img src="hub-icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px;box-shadow:0 0 0 2px rgba(255,255,255,.35)">CSS – Connolly Site System</h1>
-  <p>One page for everything. Every button opens in a new tab. Save this page in your bookmarks.</p>
+  <div class="hwrap">
+    <div class="logo"><svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="236" fill="#2563EB"/><path d="M122 312 H210 L258 254 L300 202 H378" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="122" cy="312" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/><circle cx="258" cy="254" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/><circle cx="392" cy="202" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/></svg></div>
+    <div class="titles">
+      <div class="eyebrow">Connolly Site</div>
+      <h1>CSS – Connolly Site System</h1>
+    </div>
+    <div class="clock"><b id="clk">--:--</b><span id="dte"></span></div>
+  </div>
+  <!-- the route line of the logo, across the header -->
+  <svg class="route" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 22 H230 L262 8 H520 L552 22 H760 L792 8 H1000" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+  </svg>
 </header>
 <main>
-  <h2>🚆 Last night's late trains · Connolly</h2>
-  <div class="ln" id="lateNight"><div class="ln-note">Loading…</div></div>
-  <h2>Quick links</h2>
-  <p style="font-size:11px;color:var(--mute);margin:-4px 4px 6px">TG: press <b>TG login</b> first. All TG links open in that same TG tab.</p>
+  <label class="search"><span aria-hidden="true">🔎</span><input id="q" type="search" placeholder="Find an app… (e.g. roster, radio, trains)" autocomplete="off"><kbd>/</kbd></label>
+
+  <div class="top">
+    <div class="panel">
+      <h3>🚆 Last night's late trains · Connolly</h3>
+      <div id="lateNight"><div class="ln-note">Loading…</div></div>
+    </div>
+  </div>
+
+  <section class="sec" style="--acc:#2563EB" data-sec="onboard">
+    <h2><span class="dot"></span>Onboard Patrol</h2>
+    <div class="grid">
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/dashboard.html"><i>🧭</i><b>Dashboard</b><span>Supervisor view, messages, plans</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/dashboard.html?view=map"><i>🗺️</i><b>Live Map</b><span>Where the teams are and scans</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/"><i>📱</i><b>Team phone app</b><span>The app the teams open on their phones</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/display.html"><i>🖥️</i><b>On Duty screen</b><span>Wall monitor: teams and crew on duty</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/radio.html"><i>📻</i><b>Radio Finder</b><span>Type the last 3 numbers: team, post, officer</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://reslinkcluster.com/bidvestnoonan/sec.php"><i>📝</i><b>Incident Reports</b><span>Reslink: write and send incident reports</span></a>
+    </div>
+  </section>
+  <section class="sec" style="--acc:#D97706" data-sec="station">
+    <h2><span class="dot"></span>Connolly Station Duties</h2>
+    <div class="grid">
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/dashboard.html"><i>📊</i><b>Scans dashboard</b><span>See the Connolly scans, tags and operatives</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/dashboard.html?view=map"><i>📍</i><b>Scans map</b><span>Connolly scans on the map</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/"><i>📲</i><b>Scanning app</b><span>The app used on the phones to scan</span></a>
+    </div>
+  </section>
+  <section class="sec" style="--acc:#0891B2" data-sec="tools">
+    <h2><span class="dot"></span>Tools</h2>
+    <div class="grid">
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/hub/calendar.html"><i>📆</i><b>Period Calendar</b><span>2-week periods, Friday to Thursday</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/trains.html"><i>🚆</i><b>Trains</b><span>Connolly departures, arrivals and delays</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/plans.html"><i>🧾</i><b>Patrol plan PDF</b><span>Print the patrol plans of a team</span></a>
+    </div>
+  </section>
+  <section class="sec" style="--acc:#0E9F6E" data-sec="rosters">
+    <h2><span class="dot"></span>Rosters</h2>
+    <div class="grid">
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/"><i>🗓️</i><b>Weekly Roster</b><span>Weeks, shifts and hours</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/duty.html"><i>👥</i><b>Today's Teams</b><span>Daily crew, PDF, send to On-Board</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/holidays.html"><i>🌴</i><b>Holiday Manager</b><span>Holidays by person, shift cover</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/availability.html"><i>🎓</i><b>Availability form</b><span>Link to send staff: they fill in when they can work</span></a>
+    </div>
+  </section>
+  <section class="sec" style="--acc:#64748B" data-sec="quick">
+    <details class="ql" id="ql">
+      <summary><h2><span class="dot"></span>Quick links <span class="ql-sub">· TG sites</span><span class="ql-car">▸</span></h2></summary>
+      <div class="panel">
+        <div class="hint">Press <b>TG login</b> first. All TG links open in that same TG tab.</div>
   <div class="chips">
     <a class="chip" target="tg" referrerpolicy="no-referrer" href="https://timesheets.bidvestnoonan.com/TGNet/SiteView?id=307488">AV</a>
     <a class="chip" target="tg" referrerpolicy="no-referrer" href="https://timesheets.bidvestnoonan.com/TGNet/SiteView?id=307218">BE</a>
@@ -87,46 +183,47 @@
     <a class="chip" target="tg" referrerpolicy="no-referrer" href="https://timesheets.bidvestnoonan.com/TGNet/Login?ReturnUrl=%2ftgnet%2f">TG login</a>
     <a class="chip" target="tg" referrerpolicy="no-referrer" href="https://timesheets.bidvestnoonan.com/TGNet/SiteView?id=303533">VT</a>
   </div>
-
-  <h2>People</h2>
-  <div class="grid">
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/"><b>Profiles</b><span>Employees, notes, warnings, probation</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/?tab=forms&v=32"><b>Forms</b><span>Pick a person: their documents and new forms</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/checkpoints.html?v=2"><b>Staff Logs</b><span>Spot checks, conduct notes, dictation</span></a>
-  </div>
-
-  <h2>Rosters</h2>
-  <div class="grid">
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/"><b>Weekly Roster</b><span>Weeks, shifts and hours</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/duty.html"><b>Today's Teams</b><span>Daily crew, PDF, send to On-Board</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/holidays.html"><b>Holiday Manager</b><span>Holidays by person, shift cover</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/rosters/availability.html"><b>Availability form</b><span>Link to send staff: they fill in when they can work</span></a>
-  </div>
-
-  <h2>Connolly Station Duties</h2>
-  <div class="grid">
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/dashboard.html"><b>Scans dashboard</b><span>See the Connolly scans, tags and operatives</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/dashboard.html?view=map"><b>Scans map</b><span>Connolly scans on the map</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/taggedcheckpoints/"><b>Scanning app</b><span>The app used on the phones to scan</span></a>
-  </div>
-
-  <h2>Tools</h2>
-  <div class="grid">
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/hub/calendar.html"><b>Period Calendar</b><span>2-week periods, Friday to Thursday</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/trains.html"><b>🚆 Trains</b><span>Connolly departures, arrivals and delays</span></a>
-  </div>
-
-  <h2>Onboard Patrol</h2>
-  <div class="grid">
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/dashboard.html"><b>Dashboard</b><span>Supervisor view, messages, plans</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/dashboard.html?view=map"><b>Live Map</b><span>Where the teams are and scans</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/"><b>Team phone app</b><span>The app the teams open on their phones</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/display.html"><b>On Duty screen</b><span>Wall monitor: teams and crew on duty</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/onboardpatrol/radio.html"><b>Radio Finder</b><span>Type the last 3 numbers: team, post, officer</span></a>
-    <a class="app" target="_blank" rel="noopener" href="https://reslinkcluster.com/bidvestnoonan/sec.php"><b>Incident Reports</b><span>Reslink: write and send incident reports</span></a>
-  </div>
+      </div>
+    </details>
+  </section>
+  <section class="sec" style="--acc:#7C3AED" data-sec="people">
+    <h2><span class="dot"></span>People</h2>
+    <div class="grid">
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/"><i>🪪</i><b>Profiles</b><span>Employees, notes, warnings, probation</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/?tab=forms&v=32"><i>📄</i><b>Forms</b><span>Pick a person: their documents and new forms</span></a>
+      <a class="app" target="_blank" rel="noopener" href="https://connollysite.github.io/profiles/checkpoints.html?v=2"><i>🗒️</i><b>Staff Logs</b><span>Spot checks, conduct notes, dictation</span></a>
+    </div>
+  </section>
+  <div class="none hidden" id="none">No app matches your search.</div>
 </main>
-<footer>Sign in inside each app with your own PIN. No PINs are stored on this page.</footer>
+<footer><span style="display:inline-flex;width:18px;height:18px"><svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="236" fill="#2563EB"/><path d="M122 312 H210 L258 254 L300 202 H378" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="122" cy="312" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/><circle cx="258" cy="254" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/><circle cx="392" cy="202" r="26" fill="#2563EB" stroke="#fff" stroke-width="20"/></svg></span> Sign in inside each app with your own PIN. No PINs are stored on this page.</footer>
+<script>
+// clock and date in the header
+(function () {
+  function t() { var d = new Date(); document.getElementById('clk').textContent = d.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('dte').textContent = d.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  t(); setInterval(t, 15000);
+})();
+// Quick links: remembers if it was left open
+(function () { var d = document.getElementById('ql'); try { if (localStorage.getItem('hub_ql') === '1') d.open = true; } catch (e) {} d.addEventListener('toggle', function () { try { localStorage.setItem('hub_ql', d.open ? '1' : '0'); } catch (e) {} }); })();
+// search: shows only the apps that match; "/" jumps to the search box
+(function () {
+  var q = document.getElementById('q'), none = document.getElementById('none');
+  function f() {
+    var t = q.value.trim().toLowerCase(), any = false;
+    document.querySelectorAll('.sec:not([data-sec=quick])').forEach(function (sec) {
+      var shown = 0;
+      sec.querySelectorAll('a.app').forEach(function (a) { var ok = !t || a.textContent.toLowerCase().indexOf(t) >= 0; a.classList.toggle('hidden', !ok); if (ok) shown++; });
+      sec.classList.toggle('hidden', !shown); if (shown) any = true;
+    });
+    none.classList.toggle('hidden', any);
+    document.querySelector('[data-sec=quick]').classList.toggle('hidden', !!t);
+  }
+  q.addEventListener('input', f);
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('.sec:not(.hidden) a.app:not(.hidden)'); if (a) a.click(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+})();
+</script>
 <script>
 // LT (Late Trains) always opens on today's date
 (function () { var d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
