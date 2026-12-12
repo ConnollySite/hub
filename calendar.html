@@ -20,7 +20,10 @@ h1{margin:6px 0 2px;font-size:22px}.sub{color:var(--mut);font-size:13px;margin-b
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.nav h2{flex:1;margin:0;font-size:18px;text-align:center}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.grid{display:grid;grid-template-columns:38px repeat(7,1fr);gap:3px}
+.wk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mut);border-right:2px solid var(--line);padding-right:3px;text-align:center;line-height:1.1}
+.wk .fn{font-size:10px;font-weight:800;color:#fff;background:#1F5FBF;padding:1px 3px;border-radius:3px}
+.fnchip{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:#1F5FBF;padding:2px 7px;border-radius:4px;margin-right:6px}
 .dow{font-size:11px;font-weight:700;text-align:center;color:var(--mut);padding:4px 0;text-transform:uppercase}
 .d{min-height:60px;border-radius:8px;padding:4px 6px;position:relative;cursor:pointer;border:2px solid transparent}
 .d.A{background:var(--a)}.d.B{background:var(--b)}.d.out{opacity:.4}
@@ -59,6 +62,7 @@ li.A{background:var(--a)}li.B{background:var(--b)}li.cur{font-weight:700;outline
 #lock h2{margin:0 0 4px;font-size:20px}#lock label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 #lock button.pri{width:100%;margin-top:16px;padding:12px;font-size:16px}
 @media(max-width:600px){
+ .grid{grid-template-columns:30px repeat(7,1fr)}.wk{font-size:9px}.wk .fn{font-size:8.5px;padding:1px 2px}
  main{padding:calc(8px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom))}
  h1{font-size:19px}.sub{display:none}
  .d{min-height:46px;padding:3px 4px}.d .tag{font-size:8.5px}.ind{font-size:9px}
@@ -100,11 +104,19 @@ function utc(y,m,d){return Date.UTC(y,m,d)}
 function todayU(){var n=new Date();return utc(n.getFullYear(),n.getMonth(),n.getDate())}
 function pidx(t){return Math.floor((t-ANCHOR)/(DAY*LEN))}
 function pstart(i){return ANCHOR+i*LEN*DAY}
+/* Payroll numbering (Fortnightly Security Payroll): the period FN number = the week number of its 2nd week.
+   Checked against the payroll list: FN49 = 13/11-27/11/2026 (paid 02/12), FN51 = 27/11-11/12 (paid 16/12), FN53 = 11/12-25/12.
+   Rule: pay day = period start + 19 days (Wednesday); FN = week of the year of the pay day (1-7 Jan = week 1) + 1.
+   Week 1 of the period = FN - 1, week 2 = FN. If payroll ever numbers differently, only payWeek() needs changing. */
+function payWeek(t){var d=new Date(t), y=d.getUTCFullYear(), doy=Math.floor((t-Date.UTC(y,0,1))/DAY)+1; return Math.floor((doy-1)/7)+1;}
+function fnOf(i){return payWeek(pstart(i)+19*DAY)+1}
+function weekNoOf(t){var p=pidx(t), fn=fnOf(p); return (t-pstart(p))<7*DAY ? fn-1 : fn}
+function isoWeek(t){var d=new Date(t), day=(d.getUTCDay()+6)%7; var th=t-day*DAY+3*DAY, y=new Date(th).getUTCFullYear(); return 1+Math.floor((th-Date.UTC(y,0,1))/DAY/7)}
 function fmt(t){var d=new Date(t);return d.getUTCDate()+' '+MS[d.getUTCMonth()]}
 function fmtY(t){return fmt(t)+' '+new Date(t).getUTCFullYear()}
 var T=todayU(), view=new Date(T), sel=T;
 view=utc(view.getUTCFullYear(),view.getUTCMonth(),1);
-document.getElementById('dow').innerHTML=document.getElementById('dow2').innerHTML=DOW.map(function(x){return '<div class="dow">'+x+'</div>'}).join('');
+document.getElementById('dow').innerHTML=document.getElementById('dow2').innerHTML='<div class="dow" title="Payroll week / period (FN)">Wk</div>'+DOW.map(function(x){return '<div class="dow">'+x+'</div>'}).join('');
 function render(){
   var v=new Date(view), y=v.getUTCFullYear(), m=v.getUTCMonth();
   document.getElementById('title').textContent=MON[m]+' '+y;
@@ -119,6 +131,7 @@ function monthCells(y,m){
   var first=utc(y,m,1), col=(new Date(first).getUTCDay()+2)%7, start=first-col*DAY, h='';
   for(var i=0;i<42;i++){
     var t=start+i*DAY, d=new Date(t), p=pidx(t), cls='d '+(p%2===0?'A':'B');
+    if(i%7===0){ var first=(t-pstart(p))<7*DAY; h+='<div class="wk" title="Payroll week '+weekNoOf(t)+' · period FN'+fnOf(p)+'">'+(first?'<span class="fn">FN'+fnOf(p)+'</span>':'')+'<span>W'+weekNoOf(t)+'</span></div>'; }
     if(d.getUTCMonth()!==m)cls+=' out'; if(t===T)cls+=' today'; if(t===sel)cls+=' sel';
     var tag='';
     if(t===pstart(p))tag='Start';
@@ -131,15 +144,16 @@ function monthCells(y,m){
 function info(){
   var p=pidx(sel), s=pstart(p), e=s+(LEN-1)*DAY, n=Math.round((sel-s)/DAY)+1, wk=n<=7?1:2;
   var rel=sel===T?'Today':fmtY(sel);
-  document.getElementById('info').innerHTML='<div class="mut">'+rel+'</div><p class="big">'+fmt(s)+' – '+fmt(e)+'</p>'+
-   '<div>Day '+n+' of '+LEN+' · Week '+wk+' of 2</div><div class="bar"><i style="width:'+(n/LEN*100)+'%"></i></div>'+
-   '<div class="mut">Week 1: '+fmt(s)+' – '+fmt(s+6*DAY)+'<br>Week 2: '+fmt(s+7*DAY)+' – '+fmt(e)+'</div>'+
+  document.getElementById('info').innerHTML='<div class="mut">'+rel+'</div><p class="big"><span class="fnchip">FN'+fnOf(p)+'</span>'+fmt(s)+' – '+fmt(e)+'</p>'+
+   '<div>Day '+n+' of '+LEN+' · Week '+wk+' of 2 · <b>Week '+weekNoOf(sel)+'</b> <span class="mut">(ISO week '+isoWeek(sel)+')</span></div><div class="bar"><i style="width:'+(n/LEN*100)+'%"></i></div>'+
+   '<div class="mut">Week '+(fnOf(p)-1)+': '+fmt(s)+' – '+fmt(s+6*DAY)+'<br>Week '+fnOf(p)+': '+fmt(s+7*DAY)+' – '+fmt(e)+'</div>'+
+   '<div class="mut" style="margin-top:6px">Pay day '+longDate(s+19*DAY)+'</div>'+
    '<div class="mut" style="margin-top:6px">Next period starts '+fmtY(e+DAY)+'</div>';
 }
 function list(){
   var c=pidx(sel), h='';
   for(var i=c-2;i<=c+6;i++){var s=pstart(i),e=s+(LEN-1)*DAY;
-    h+='<li class="'+(i%2===0?'A':'B')+(i===c?' cur':'')+'" data-t="'+s+'"><span>'+fmt(s)+' – '+fmt(e)+'</span><span class="mut">'+(i===pidx(T)?'now':'')+'</span></li>';}
+    h+='<li class="'+(i%2===0?'A':'B')+(i===c?' cur':'')+'" data-t="'+s+'"><span><b>FN'+fnOf(i)+'</b> · '+fmt(s)+' – '+fmt(e)+'</span><span class="mut">'+(i===pidx(T)?'now':'')+'</span></li>';}
   document.getElementById('list').innerHTML=h;
 }
 function go(t){sel=t;var d=new Date(t);view=utc(d.getUTCFullYear(),d.getUTCMonth(),1);render()}
