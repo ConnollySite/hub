@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lockers – Connolly Site System</title>
+<meta name="theme-color" content="#111111">
+<style>
+* { box-sizing:border-box; }
+:root { --bg:#F5F5F2; --card:#fff; --ink:#111; --mute:#5F6368; --line:#D9D9D4; --hl:#7C3AED; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:"Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif; font-size:14px; -webkit-font-smoothing:antialiased; }
+.band { background:#111; color:#fff; } .band .in { max-width:1180px; margin:0 auto; padding:16px 24px; display:flex; align-items:center; gap:14px; }
+.band a { color:#A8A8A8; text-decoration:none; font-size:13px; } .band a:hover { color:#fff; }
+.band h1 { margin:0; font-size:22px; letter-spacing:-.01em; flex:1; }
+.stripe { height:5px; background:var(--hl); }
+main { max-width:1180px; margin:0 auto; padding:18px 24px 40px; }
+.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+.tabs { display:flex; gap:0; } .tab { border:2px solid var(--ink); background:var(--card); padding:8px 16px; font:700 14px inherit; font-family:inherit; cursor:pointer; margin-right:-2px; }
+.tab.on { background:var(--ink); color:#fff; }
+button.btn { border:2px solid var(--ink); background:var(--card); color:var(--ink); padding:8px 14px; font:700 13px inherit; font-family:inherit; cursor:pointer; }
+button.btn:hover { background:var(--ink); color:#fff; }
+button.add { background:var(--hl); border-color:var(--hl); color:#fff; } button.add:hover { background:#5B21B6; border-color:#5B21B6; }
+.sp { flex:1; }
+#q { border:2px solid var(--ink); padding:8px 10px; font:inherit; min-width:170px; background:var(--card); }
+.info { color:var(--mute); font-size:12.5px; margin:0 0 12px; }
+.cols { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px 12px; }
+.col { display:flex; flex-direction:column; gap:6px; }
+.lk { background:var(--card); border:2px solid var(--ink); padding:6px 8px 8px; }
+.lk.empty { border-style:dashed; border-color:var(--line); background:transparent; min-height:92px; }
+.lk.hit { outline:4px solid var(--hl); }
+.lk .n { display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:15px; margin-bottom:4px; }
+.lk .n small { font-weight:400; font-size:11px; color:var(--mute); }
+.lk input { width:100%; border:1px solid var(--line); padding:6px 7px; font:inherit; font-size:13.5px; background:#fff; color:var(--ink); margin-top:4px; }
+.lk input.pw { font-family:ui-monospace,"SF Mono",Consolas,monospace; letter-spacing:.06em; }
+.lk input:focus { outline:2px solid var(--hl); border-color:var(--hl); }
+.lk .rm { border:0; background:none; cursor:pointer; color:var(--mute); font-size:15px; padding:0 2px; } .lk .rm:hover { color:#C62828; }
+.stat { color:var(--mute); font-size:12.5px; margin-top:16px; }
+.toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#111; color:#fff; padding:9px 16px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; } .toast.on { opacity:1; }
+.hide { display:none !important; }
+.gate { position:fixed; inset:0; background:rgba(245,245,242,.97); display:flex; align-items:center; justify-content:center; z-index:50; }
+.gbox { background:#fff; border:2px solid var(--ink); padding:22px; width:min(320px,90vw); display:flex; flex-direction:column; gap:10px; } .gbox p { margin:0; color:var(--mute); } .gbox input { border:2px solid var(--ink); padding:10px; font:inherit; font-size:18px; letter-spacing:.2em; } #gerr { color:#C62828; font-size:13px; min-height:16px; }
+@media print {
+  body { background:#fff; } .band, .stripe, .bar, .info, .toast, .rm, .stat { display:none !important; }
+  main { padding:0; max-width:none; } h2.pt { display:block !important; }
+  .lk { break-inside:avoid; } .lk input { border:0; padding:2px 0; } .lk.empty { display:none; }
+  .cols { grid-template-columns:repeat(10,1fr); gap:8px; }
+}
+h2.pt { display:none; margin:0 0 10px; font-size:18px; }
+body.locked #imp { display:none !important; }
+body.out main { visibility:hidden; }
+.lk input[readonly] { background:#FAFAF8; cursor:default; }
+</style>
+</head>
+<body>
+<header><div class="band"><div class="in"><a href="index.html">← Hub</a><h1>Lockers</h1></div></div><div class="stripe"></div></header>
+<main>
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+    <button class="btn add" id="add">+ Add locker</button>
+    <button class="btn" id="revbtn">👁 Show passwords</button>
+    <span class="sp"></span>
+    <input id="q" type="search" placeholder="Find a name or number…" autocomplete="off">
+    <button class="btn" id="imp">Import</button>
+    <button class="btn" id="exp">Export</button>
+    <button class="btn" id="prt">Print</button>
+    <input type="file" id="file" accept=".json,application/json" class="hide">
+  </div>
+  <p class="info">Odd numbers on top, even numbers below. Supervisors only. Passwords stay hidden until you press “Show passwords” and enter the supervisor PIN. Changes are saved automatically and shared with every device.</p>
+  <h2 class="pt" id="pt"></h2>
+  <div class="cols" id="cols"></div>
+  <div class="stat"><span id="stat"></span> · <span id="sync"></span></div>
+</main>
+<div class="toast" id="toast"></div>
+<div id="gate" class="gate hide"><div class="gbox"><b id="gtitle">Supervisor PIN</b><p id="gtext">Supervisors only</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"><div id="gerr"></div><button class="btn add" id="gok">Open</button><button class="btn" id="gcancel">Cancel</button></div></div>
+<script>
+(function () {
+  // Backend (Apps Script /exec) is built in: no setup on any device. Empty = local-only mode on this device.
+  var EXEC = '';
+  var KEY = 'hub_lockers_v1', PINKEY = 'hub_lockers_pin';
+  var data, cur = 0, pin = '', pending = {}, busy = 0, revealed = !EXEC, signedIn = !EXEC, gmode = 'login', idle = null;
+  function $(id) { return document.getElementById(id); }
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) {} return null; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 2200); }
+  function status(m, bad) { var s = $('sync'); s.textContent = m; s.style.color = bad ? '#C62828' : ''; }
+  function empty() { return { zones: [{ name: 'Platform 2', lockers: [] }, { name: 'Over Flow', lockers: [] }] }; }
+  function cache() { if (!EXEC) lsw(KEY, JSON.stringify(data)); }   // shared mode stores nothing on the device
+  function zone() { return data.zones[Math.min(cur, data.zones.length - 1)]; }
+  function api(body) {
+    body.pin = body.pin || pin;
+    return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+
+  // ---------- sync ----------
+  function pull(force) {
+    if (!EXEC || !signedIn) return Promise.resolve();
+    if (!force && (busy || Object.keys(pending).length || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#cols')))) return Promise.resolve();
+    return api({ action: 'get', reveal: revealed }).then(function (r) {
+      if (r.error) { if (/PIN/i.test(r.error)) signOut(); else status(r.error, true); return; }
+      data = r; render(); status('Synced ' + new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' }));
+    }).catch(function () { status('Offline — could not refresh', true); });
+  }
+  function queueSet(l) {
+    var k = zone().name + '|' + l.n;
+    clearTimeout((pending[k] || {}).t);
+    pending[k] = { t: setTimeout(function () { flush(k, zone().name, l); }, 600) };
+    status('Saving…');
+  }
+  function flush(k, zname, l) {
+    busy++;
+    var body = { action: 'set', zone: zname, n: l.n, name: l.name };
+    if (revealed) body.pw = l.pw;                      // password is only sent when it is on screen (revealed)
+    api(body).then(function (r) {
+      if (r.error) throw new Error(r.error);
+      delete pending[k]; status('Saved ✓');
+    }).catch(function () {
+      status('Could not save — retrying…', true); pending[k] = { t: setTimeout(function () { flush(k, zname, l); }, 5000) };
+    }).then(function () { busy--; });
+  }
+
+  // ---------- view ----------
+  function tabs() {
+    $('tabs').innerHTML = data.zones.map(function (z, i) { return '<button class="tab' + (i === cur ? ' on' : '') + '" data-i="' + i + '">' + esc(z.name) + ' (' + z.lockers.length + ')</button>'; }).join('');
+    $('tabs').querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { cur = +b.dataset.i; render(); }; });
+  }
+  function card(l, last) {
+    if (!l) return '<div class="lk empty"></div>';
+    var pw = revealed ? l.pw : (l.has ? '••••' : '');
+    return '<div class="lk" data-n="' + l.n + '"><div class="n"><span>' + l.n + '</span>' + (last ? '<button class="rm" data-rm="' + l.n + '" title="Remove this locker">✕</button>' : '') + '</div>' +
+      '<input class="nm" data-n="' + l.n + '" placeholder="Name" value="' + esc(l.name) + '" autocomplete="off">' +
+      '<input class="pw" data-n="' + l.n + '" placeholder="' + (revealed ? 'Password' : '') + '" value="' + esc(pw) + '" autocomplete="off"' + (revealed ? '' : ' readonly') + '></div>';
+  }
+  function stat() {
+    var z = zone(), used = z.lockers.filter(function (l) { return l.name.trim(); }).length;
+    $('stat').textContent = z.lockers.length + ' lockers · ' + used + ' with a name · ' + (z.lockers.length - used) + ' free';
+  }
+  function render() {
+    document.body.classList.toggle('out', !signedIn);
+    document.body.classList.toggle('locked', !revealed);
+    $('revbtn').textContent = revealed ? '🙈 Hide passwords' : '👁 Show passwords';
+    tabs();
+    var z = zone(), by = {}, max = 0;
+    z.lockers.forEach(function (l) { by[l.n] = l; if (l.n > max) max = l.n; });
+    var cols = '', pairs = Math.ceil(max / 2);
+    for (var k = 1; k <= pairs; k++) { var o = by[2 * k - 1], e = by[2 * k]; cols += '<div class="col">' + card(o, o && o.n === max) + card(e, e && e.n === max) + '</div>'; }
+    $('cols').innerHTML = cols || '<p class="info">No lockers yet. Press “+ Add locker”.</p>';
+    $('pt').textContent = z.name; stat();
+    $('cols').querySelectorAll('input').forEach(function (inp) {
+      inp.oninput = function () {
+        var l = by[+inp.dataset.n]; l[inp.classList.contains('nm') ? 'name' : 'pw'] = inp.value; cache(); stat();
+        if (EXEC) queueSet(l);
+      };
+    });
+    $('cols').querySelectorAll('.rm').forEach(function (b) {
+      b.onclick = function () {
+        var l = by[+b.dataset.rm];
+        if (!confirm('Remove locker ' + l.n + (l.name ? ' (' + l.name + ')' : '') + '?')) return;
+        z.lockers = z.lockers.filter(function (x) { return x.n !== l.n; }); cache(); render();
+        if (EXEC) api({ action: 'remove', zone: z.name, n: l.n }).then(function () { status('Saved ✓'); }).catch(function () { status('Could not remove — try again', true); });
+      };
+    });
+    find();
+  }
+  function find() {
+    var t = $('q').value.trim().toLowerCase();
+    document.querySelectorAll('.lk[data-n]').forEach(function (c) {
+      var l = zone().lockers.filter(function (x) { return x.n === +c.dataset.n; })[0];
+      c.classList.toggle('hit', !!t && !!l && (String(l.n) === t || l.name.toLowerCase().indexOf(t) >= 0));
+    });
+    if (t) { var h = document.querySelector('.lk.hit'); if (h) h.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+  $('q').addEventListener('input', find);
+
+  $('add').onclick = function () {
+    var z = zone();
+    function shown(n) { render(); var i = document.querySelector('.nm[data-n="' + n + '"]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
+    if (EXEC) {
+      status('Adding…');
+      api({ action: 'add', zone: z.name }).then(function (r) {
+        if (r.error) throw new Error(r.error);
+        z.lockers.push({ n: r.n, name: '', pw: '', has: false }); status('Saved ✓'); shown(r.n);
+      }).catch(function () { status('Could not add — check the connection', true); });
+    } else {
+      var max = 0; z.lockers.forEach(function (l) { if (l.n > max) max = l.n; });
+      z.lockers.push({ n: max + 1, name: '', pw: '' }); cache(); shown(max + 1);
+    }
+  };
+  $('exp').onclick = function () {
+    if (EXEC && !revealed) { toast('Show passwords first (PIN) to export them'); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+    a.download = 'lockers_' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  };
+  $('imp').onclick = function () { $('file').click(); };
+  $('file').onchange = function () {
+    var f = this.files[0]; if (!f) return; var r = new FileReader();
+    r.onload = function () {
+      var d;
+      try { d = JSON.parse(r.result); if (!d.zones || !d.zones.length) throw 0; } catch (e) { toast('That file is not a lockers backup'); return; }
+      d.zones.forEach(function (z) { z.lockers = (z.lockers || []).map(function (l) { return { n: +l.n, name: String(l.name || ''), pw: String(l.pw || '') }; }); });
+      if (!confirm('Replace ALL lockers' + (EXEC ? ' (for everyone)' : ' on this device') + ' with this file?')) return;
+      if (EXEC) {
+        status('Importing…');
+        api({ action: 'import', zones: d.zones }).then(function (x) { if (x.error) throw new Error(x.error); data = d; cur = 0; render(); status('Imported ✓'); })
+          .catch(function () { status('Import failed — try again', true); });
+      } else { data = d; cur = 0; cache(); render(); toast('Imported'); }
+    };
+    r.readAsText(f); this.value = '';
+  };
+  $('prt').onclick = function () { window.print(); };
+
+  // ---------- supervisors only: PIN to open the page, PIN again to show passwords (wrong PINs can be retried freely) ----------
+  function showGate(mode, msg) {
+    gmode = mode;
+    $('gtitle').textContent = mode === 'login' ? 'Lockers — supervisors only' : 'Show passwords';
+    $('gtext').textContent = mode === 'login' ? 'Enter the supervisor PIN to open' : 'Enter the supervisor PIN to see the locker passwords';
+    $('gok').textContent = mode === 'login' ? 'Open' : 'Show';
+    $('gcancel').classList.toggle('hide', mode === 'login');
+    $('gate').classList.remove('hide'); $('gerr').textContent = msg || ''; $('pin').value = ''; setTimeout(function () { $('pin').focus(); }, 30);
+  }
+  function signOut() {
+    signedIn = false; revealed = false; pin = ''; ss(PINKEY, ''); data = empty(); render(); showGate('login', 'PIN not accepted');
+  }
+  function hidePw() {
+    revealed = false; clearTimeout(idle);
+    data.zones.forEach(function (z) { z.lockers.forEach(function (l) { l.has = !!l.pw || l.has; l.pw = ''; }); });   // drop passwords from memory
+    render(); pull(true);
+  }
+  function arm() { clearTimeout(idle); if (revealed && EXEC) idle = setTimeout(hidePw, 5 * 60 * 1000); }   // passwords hide again after 5 min idle
+  ['click', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, arm, true); });
+  function tryPin() {
+    var p = $('pin').value.trim(); if (!p) return;
+    var reveal = gmode === 'reveal';
+    api({ action: 'get', reveal: reveal, pin: p }).then(function (r) {
+      if (r.error) { $('gerr').textContent = 'Wrong PIN'; $('pin').value = ''; $('pin').focus(); return; }
+      pin = p; ss(PINKEY, p); signedIn = true; if (reveal) revealed = true;
+      data = r; $('gate').classList.add('hide'); render(); status(reveal ? 'Passwords shown' : 'Synced'); arm();
+    }).catch(function () { $('gerr').textContent = 'No connection — try again'; });
+  }
+  $('gok').onclick = tryPin;
+  $('gcancel').onclick = function () { $('gate').classList.add('hide'); };
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryPin(); });
+  $('revbtn').onclick = function () { if (revealed) hidePw(); else showGate('reveal'); };
+  if (!EXEC) $('revbtn').classList.add('hide');
+
+  window.addEventListener('pagehide', function () { cache(); });
+  if (EXEC) { data = empty(); }
+  else { try { data = JSON.parse(ls(KEY) || ''); if (!data.zones || !data.zones.length) throw 0; } catch (e) { data = empty(); } }
+  render();
+  if (EXEC) {
+    pin = ss(PINKEY) || '';
+    if (!pin) showGate('login', ''); else { signedIn = true; pull(true); }
+    setInterval(function () { pull(false); }, 20000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(false); });
+  } else { status('Local mode (this device only)'); }
+})();
+</script>
+</body>
+</html>
