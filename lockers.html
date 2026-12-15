@@ -75,7 +75,7 @@ body.out main { visibility:hidden; }
 <script>
 (function () {
   // Backend (Apps Script /exec) is built in: no setup on any device. Empty = local-only mode on this device.
-  var EXEC = '';
+  var EXEC = 'https://script.google.com/macros/s/AKfycbyURWzvIplyO6Glmyqq-JZheqCyvwevuSKl_uCDenmndepeWeVD3ZPQ40qsx8UHVzo4/exec';
   var KEY = 'hub_lockers_v1', PINKEY = 'hub_lockers_pin';
   var data, cur = 0, pin = '', pending = {}, busy = 0, revealed = !EXEC, signedIn = !EXEC, gmode = 'login', idle = null;
   function $(id) { return document.getElementById(id); }
