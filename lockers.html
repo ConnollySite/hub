@@ -45,6 +45,17 @@ button.add { background:var(--hl); border-color:var(--hl); color:#fff; } button.
   .lk { break-inside:avoid; } .lk input { border:0; padding:2px 0; } .lk.empty { display:none; }
   .cols { grid-template-columns:repeat(10,1fr); gap:8px; }
 }
+.dlg { position:fixed; inset:0; background:rgba(17,17,17,.55); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px; }
+.dbox { background:#fff; border:2px solid var(--ink); border-top:6px solid var(--hl); width:min(440px,96vw); padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
+.dbox h3 { margin:0; font-size:18px; } .dbox .chg { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; }
+.dbox .chg span { color:var(--mute); } .dbox .chg b.old { text-decoration:line-through; color:#C62828; font-weight:600; } .dbox .chg b.new { color:#1E7A46; }
+.dbox .mono { font-family:ui-monospace,"SF Mono",Consolas,monospace; }
+.dbox .btns { display:flex; gap:8px; margin-top:6px; } .dbox .btns button { flex:1; padding:11px; }
+.hbox { width:min(900px,96vw); max-height:88vh; overflow:auto; }
+.hbox table { width:100%; border-collapse:collapse; font-size:13px; } .hbox th, .hbox td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+.hbox th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); position:sticky; top:0; background:#fff; }
+.hbox td.o { color:#C62828; text-decoration:line-through; } .hbox td.nw { color:#1E7A46; font-weight:700; }
+.lk input.dirty { outline:2px dashed #D97706; }
 h2.pt { display:none; margin:0 0 10px; font-size:18px; }
 body.locked #imp { display:none !important; }
 body.out main { visibility:hidden; }
@@ -63,9 +74,10 @@ body.out main { visibility:hidden; }
     <button class="btn" id="imp">Import</button>
     <button class="btn" id="exp">Export</button>
     <button class="btn" id="prt">Print</button>
+    <button class="btn" id="hist">History</button>
     <input type="file" id="file" accept=".json,application/json" class="hide">
   </div>
-  <p class="info">Odd numbers on top, even numbers below. Supervisors only. Passwords stay hidden until you press “Show passwords” and enter the supervisor PIN. Changes are saved automatically and shared with every device.</p>
+  <p class="info">Odd numbers on top, even numbers below. Supervisors only. Passwords stay hidden until you press “Show passwords” and enter the supervisor PIN. Every change asks “Save this change?” before it is saved, and every saved change goes into the History (who, when, before → after).</p>
   <h2 class="pt" id="pt"></h2>
   <div class="cols" id="cols"></div>
   <div class="stat"><span id="stat"></span> · <span id="sync"></span></div>
@@ -96,7 +108,7 @@ body.out main { visibility:hidden; }
   // ---------- sync ----------
   function pull(force) {
     if (!EXEC || !signedIn) return Promise.resolve();
-    if (!force && (busy || Object.keys(pending).length || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#cols')))) return Promise.resolve();
+    if (!force && (busy || asking || document.querySelector('#cols input.dirty') || Object.keys(pending).length || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#cols')))) return Promise.resolve();
     return api({ action: 'get', reveal: revealed }).then(function (r) {
       if (r.error) { if (/PIN/i.test(r.error)) signOut(); else status(r.error, true); return; }
       data = r; render(); status('Synced ' + new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' }));
@@ -119,6 +131,49 @@ body.out main { visibility:hidden; }
       status('Could not save — retrying…', true); pending[k] = { t: setTimeout(function () { flush(k, zname, l); }, 5000) };
     }).then(function () { busy--; });
   }
+
+  // ---------- every change: ask first, then save (the server keeps the history) ----------
+  var editing = 0, asking = false;
+  function askSave(z, l, field, inp) {
+    var before = inp.dataset.orig || '', after = inp.value;
+    if (before === after) { inp.classList.remove('dirty'); delete inp.dataset.orig; return; }
+    asking = true;
+    var lbl = field === 'name' ? 'Name' : 'Code / password', mono = field === 'pw' ? ' mono' : '';
+    var d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = '<div class="dbox"><h3>Save this change?</h3>' +
+      '<div class="chg"><span>Locker</span><b>' + esc(z.name) + ' · ' + l.n + '</b><span>' + lbl + '</span><b class="old' + mono + '">' + (before ? esc(before) : '(empty)') + '</b>' +
+      '<span></span><b class="new' + mono + '">' + (after ? esc(after) : '(empty)') + '</b></div>' +
+      '<div class="btns"><button class="btn add" data-a="yes">Save</button><button class="btn" data-a="no">Don’t save</button></div></div>';
+    document.body.appendChild(d);
+    d.querySelector('[data-a=yes]').focus();
+    d.onclick = function (e) {
+      var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return;
+      d.remove(); asking = false;
+      if (a === 'no') { inp.value = before; inp.classList.remove('dirty'); delete inp.dataset.orig; status('Not saved'); return; }
+      l[field] = after; inp.classList.remove('dirty'); delete inp.dataset.orig; cache(); stat();
+      if (!EXEC) { toast('Saved on this device'); return; }
+      busy++; status('Saving…');
+      var body = { action: 'set', zone: z.name, n: l.n, name: l.name };
+      if (revealed) body.pw = l.pw;
+      api(body).then(function (r) { if (r.error) throw new Error(r.error); status('Saved ✓ — in the History'); })
+        .catch(function () { status('NOT saved — no connection. Try again.', true); l[field] = before; inp.value = before; alert('The change was NOT saved (no connection). Please try again.'); })
+        .then(function () { busy--; });
+    };
+  }
+  $('hist').onclick = function () {
+    if (!EXEC) { toast('History needs the shared mode'); return; }
+    var d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = '<div class="dbox hbox"><h3>History of changes</h3><p class="info" style="margin:0">' + (revealed ? 'Codes are shown because passwords are visible.' : 'Codes are hidden — press “Show passwords” first to see old and new codes.') + '</p><div id="hlist">Loading…</div><div class="btns"><button class="btn" data-a="close">Close</button></div></div>';
+    document.body.appendChild(d);
+    d.onclick = function (e) { if (e.target === d || (e.target.getAttribute && e.target.getAttribute('data-a') === 'close')) d.remove(); };
+    api({ action: 'history', reveal: revealed }).then(function (r) {
+      if (r.error) { d.querySelector('#hlist').textContent = /unknown/i.test(r.error) ? 'The lockers backend is not updated yet for the History.' : r.error; return; }
+      var rows = r.history || [];
+      d.querySelector('#hlist').innerHTML = rows.length ? '<table><thead><tr><th>When</th><th>Who</th><th>Locker</th><th>What</th><th>Before</th><th>After</th></tr></thead><tbody>' +
+        rows.map(function (h) { return '<tr><td>' + esc(h.at) + '</td><td>' + esc(h.who) + '</td><td>' + esc(h.zone) + (h.n ? ' · ' + esc(h.n) : '') + '</td><td>' + esc(h.what) + '</td><td class="o">' + esc(h.before) + '</td><td class="nw">' + esc(h.after) + '</td></tr>'; }).join('') +
+        '</tbody></table>' : '<p class="info">No changes yet.</p>';
+    }).catch(function () { d.querySelector('#hlist').textContent = 'No connection'; });
+  };
 
   // ---------- view ----------
   function tabs() {
@@ -148,15 +203,17 @@ body.out main { visibility:hidden; }
     $('cols').innerHTML = cols || '<p class="info">No lockers yet. Press “+ Add locker”.</p>';
     $('pt').textContent = z.name; stat();
     $('cols').querySelectorAll('input').forEach(function (inp) {
-      inp.oninput = function () {
-        var l = by[+inp.dataset.n]; l[inp.classList.contains('nm') ? 'name' : 'pw'] = inp.value; cache(); stat();
-        if (EXEC) queueSet(l);
-      };
+      if (inp.readOnly) return;
+      var field = inp.classList.contains('nm') ? 'name' : 'pw';
+      inp.onfocus = function () { if (!inp.dataset.orig && inp.dataset.orig !== '') inp.dataset.orig = by[+inp.dataset.n][field] || ''; };
+      inp.oninput = function () { inp.classList.toggle('dirty', inp.value !== (inp.dataset.orig || '')); };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } if (e.key === 'Escape') { inp.value = inp.dataset.orig || ''; inp.classList.remove('dirty'); inp.blur(); } };
+      inp.onchange = function () { askSave(z, by[+inp.dataset.n], field, inp); };
     });
     $('cols').querySelectorAll('.rm').forEach(function (b) {
       b.onclick = function () {
         var l = by[+b.dataset.rm];
-        if (!confirm('Remove locker ' + l.n + (l.name ? ' (' + l.name + ')' : '') + '?')) return;
+        if (!confirm('Save this change?\n\nRemove locker ' + l.n + (l.name ? ' (' + l.name + ')' : '') + ' from ' + z.name + '.\nIt will be kept in the History.')) return;
         z.lockers = z.lockers.filter(function (x) { return x.n !== l.n; }); cache(); render();
         if (EXEC) api({ action: 'remove', zone: z.name, n: l.n }).then(function () { status('Saved ✓'); }).catch(function () { status('Could not remove — try again', true); });
       };
@@ -176,6 +233,7 @@ body.out main { visibility:hidden; }
   $('add').onclick = function () {
     var z = zone();
     function shown(n) { render(); var i = document.querySelector('.nm[data-n="' + n + '"]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
+    if (!confirm('Save this change?\n\nAdd a new locker to ' + z.name + '.')) return;
     if (EXEC) {
       status('Adding…');
       api({ action: 'add', zone: z.name }).then(function (r) {
