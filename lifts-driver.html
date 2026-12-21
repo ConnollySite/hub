@@ -92,7 +92,10 @@
       .sort(function (a, b) { return (a.start || '99').localeCompare(b.start || '99') || a.name.localeCompare(b.name); });
   }
   function draw() {
-    [].forEach.call(document.querySelectorAll('#daySeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-d') === day); });
+    [].forEach.call(document.querySelectorAll('#daySeg button'), function (b) {
+      var d = b.getAttribute('data-d'), n = rows.filter(function (r) { return r.day === d && r.status !== 'cancelled'; }).length;
+      b.classList.toggle('on', d === day); b.textContent = (d === '2026-12-25' ? 'Fri 25 Dec' : 'Sat 26 Dec') + ' (' + n + ')';
+    });
     [].forEach.call(document.querySelectorAll('#drvSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === drv); });
     var list = shown(), bounds = [CONNOLLY];
     layer.clearLayers(); marks = {};
@@ -142,6 +145,12 @@
         $('status').textContent = (r && r.error) || 'Error'; return;
       }
       user = r.user; rows = r.rows || []; $('lock').style.display = 'none';
+      // before Christmas: open the day that has people (and never hide everybody behind a driver filter on the first load)
+      if (first) {
+        var today = new Date().toISOString().slice(0, 10);
+        if (today !== '2026-12-25' && today !== '2026-12-26' && !rows.some(function (x) { return x.day === day; }) && rows.some(function (x) { return x.day === '2026-12-26'; })) day = '2026-12-26';
+        if (drv && !rows.some(function (x) { return x.day === day && (drv === '-' ? !x.driver : x.driver === drv); })) drv = '';
+      }
       try { localStorage.setItem('lifts_pin', PIN); } catch (e) {}
       $('status').textContent = 'Signed in as ' + user + ' · updated ' + r.at + ' · refreshes every minute';
       draw();
