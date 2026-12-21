@@ -79,7 +79,8 @@
         <div><label for="end">Shift ends</label><input type="time" id="end"></div>
       </div>
       <label for="dest">Where do you start your shift?</label>
-      <input type="text" id="dest" value="Connolly Station">
+      <select id="destSel"></select>
+      <input type="text" id="destOther" placeholder="Type the place (station or address)" style="display:none;margin-top:8px">
       <label class="check"><input type="checkbox" id="home"> I also need a lift home after the shift</label>
     </div>
 
@@ -115,6 +116,11 @@
   // Christmas Lifts backend (Apps Script /exec link)
   var API = 'https://script.google.com/macros/s/AKfycbxvTf9CbbispMGy4hmIO6yIS3fR6wH4sNiz2nPxV1yeta8vrQpUTS64GtJrXGpu86U6QQ/exec';
   var $ = function (id) { return document.getElementById(id); };
+  var PLACES = [['Connolly Station',53.3531,-6.2460],['Pearse Station',53.3433,-6.2490],['Tara Street',53.3470,-6.2543],['Docklands',53.3510,-6.2397],['Grand Canal Dock',53.3397,-6.2376],['Heuston Station',53.3464,-6.2925],['Drumcondra',53.3630,-6.2590],['Howth Junction',53.3910,-6.1555],['Howth',53.3891,-6.0739],['Malahide',53.4508,-6.1544],['Dun Laoghaire',53.2952,-6.1350],['Bray',53.2043,-6.1009],['Greystones',53.1441,-6.0612],['Maynooth',53.3773,-6.5893],['Pelletstown',53.3756,-6.3229],['Drogheda',53.7120,-6.3359],['Dundalk',54.0006,-6.4130]];
+  $('destSel').innerHTML = PLACES.map(function (p) { return '<option>' + p[0] + '</option>'; }).join('') + '<option value="__other">Other place…</option>';
+  $('destSel').onchange = function () { $('destOther').style.display = $('destSel').value === '__other' ? '' : 'none'; };
+  function destVal() { return $('destSel').value === '__other' ? $('destOther').value.trim() : $('destSel').value; }
+  function setDest(v) { v = v || 'Connolly Station'; var hit = PLACES.some(function (p) { return p[0] === v; }); $('destSel').value = hit ? v : '__other'; if (!hit) $('destOther').value = v; $('destSel').onchange(); }
   if (!/^https:\/\/script\.google\.com\//.test(API)) $('noApi').style.display = 'block';
 
   // map: Dublin by default, one draggable pin
@@ -152,7 +158,7 @@
     var old = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (old) {
       $('name').value = old.name || ''; $('emp').value = old.empNo || ''; $('phone').value = old.phone || '';
-      $('start').value = old.start || ''; $('end').value = old.end || ''; $('dest').value = old.dest || 'Connolly Station';
+      $('start').value = old.start || ''; $('end').value = old.end || ''; setDest(old.dest);
       $('addr').value = old.address || ''; $('notes').value = old.notes || ''; $('home').checked = !!old.home;
       [].forEach.call(document.querySelectorAll('.dayC'), function (c) { c.checked = (old.days || []).indexOf(c.value) >= 0; });
       if (old.lat && old.lon) setPin(old.lat, old.lon, 16);
@@ -164,7 +170,7 @@
     var req = {
       name: $('name').value.trim(), empNo: $('emp').value.replace(/\D/g, ''), phone: $('phone').value.trim(),
       days: [].filter.call(document.querySelectorAll('.dayC'), function (c) { return c.checked; }).map(function (c) { return c.value; }),
-      start: $('start').value, end: $('end').value, dest: $('dest').value.trim(), home: $('home').checked,
+      start: $('start').value, end: $('end').value, dest: destVal(), home: $('home').checked,
       address: $('addr').value.trim(), notes: $('notes').value.trim(),
       lat: pin ? pin.getLatLng().lat : null, lon: pin ? pin.getLatLng().lng : null
     };
@@ -174,9 +180,14 @@
     if (!req.days.length) return msg('Pick the day(s) you need a lift.', 'bad');
     if (!req.start) return msg('Please give the time your shift starts.', 'bad');
     if (!pin) return msg('Please mark the pickup place on the map ("Find on the map" or "Use my location").', 'bad');
+    if (!req.dest) return msg('Please say where you start your shift.', 'bad');
     try { localStorage.setItem(KEY, JSON.stringify(req)); } catch (e) {}
     $('send').disabled = true; msg('Sending…');
-    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'submit', req: req }) })
+    var known = PLACES.filter(function (p) { return p[0] === req.dest; })[0];
+    var where = known ? Promise.resolve([known[1], known[2]]) :
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ie&q=' + encodeURIComponent(req.dest + ', Ireland')).then(function (r) { return r.json(); })
+        .then(function (a) { return a && a.length ? [Number(a[0].lat), Number(a[0].lon)] : null; }).catch(function () { return null; });
+    where.then(function (ll) { if (ll) { req.destLat = ll[0]; req.destLon = ll[1]; } return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'submit', req: req }) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         $('send').disabled = false;
@@ -188,6 +199,7 @@
           dd('Mobile', req.phone) + (req.home ? dd('Lift home', 'Yes') : '');
         $('form').style.display = 'none'; $('done').style.display = 'block'; window.scrollTo(0, 0);
       })
+      ; })
       .catch(function () { $('send').disabled = false; msg('No connection. Check the internet and press Send again.', 'bad'); });
   };
   $('again').onclick = function () { $('done').style.display = 'none'; $('form').style.display = 'block'; setTimeout(function () { map.invalidateSize(); }, 50); };

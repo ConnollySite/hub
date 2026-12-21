@@ -80,8 +80,25 @@
 
   var map = L.map('map').setView(CONNOLLY, 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-  L.circleMarker(CONNOLLY, { radius: 9, color: '#111', weight: 3, fillColor: '#FFC72C', fillOpacity: 1 }).addTo(map).bindTooltip('Connolly Station', { permanent: true, direction: 'right', className: 'lbl' });
-  var layer = L.layerGroup().addTo(map), marks = {};
+  var layer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map), marks = {};
+  // workplaces: known stations; anything else is looked up once on the map service and remembered
+  var PLACES = [['Connolly Station',53.3531,-6.2460],['Pearse Station',53.3433,-6.2490],['Tara Street',53.3470,-6.2543],['Docklands',53.3510,-6.2397],['Grand Canal Dock',53.3397,-6.2376],['Heuston Station',53.3464,-6.2925],['Drumcondra',53.3630,-6.2590],['Howth Junction',53.3910,-6.1555],['Howth',53.3891,-6.0739],['Malahide',53.4508,-6.1544],['Dun Laoghaire',53.2952,-6.1350],['Bray',53.2043,-6.1009],['Greystones',53.1441,-6.0612],['Maynooth',53.3773,-6.5893],['Pelletstown',53.3756,-6.3229],['Drogheda',53.7120,-6.3359],['Dundalk',54.0006,-6.4130]];
+  var geoCache = {}; try { geoCache = JSON.parse(localStorage.getItem('lifts_geo') || '{}'); } catch (e) {}
+  function normP(s) { return String(s || '').toLowerCase().replace(/station|street|st\.?|railway|dart|[^a-z]/g, ''); }
+  function destOf(r) {
+    if (r.destLat && r.destLon) return [r.destLat, r.destLon];
+    var n = normP(r.dest || 'Connolly');
+    var k = PLACES.filter(function (p) { return normP(p[0]) === n || (n && normP(p[0]).indexOf(n) === 0); })[0];
+    if (k) return [k[1], k[2]];
+    var c = geoCache[r.dest]; if (c) return c;
+    if (r.dest && !geoCache.hasOwnProperty(r.dest)) {
+      geoCache[r.dest] = null;
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ie&q=' + encodeURIComponent(r.dest + ', Ireland')).then(function (x) { return x.json(); })
+        .then(function (a) { if (a && a.length) { geoCache[r.dest] = [Number(a[0].lat), Number(a[0].lon)]; try { localStorage.setItem('lifts_geo', JSON.stringify(geoCache)); } catch (e) {} draw(); } });
+    }
+    return CONNOLLY;
+  }
+  var routeKey = '';
 
   function api(body) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
@@ -97,8 +114,18 @@
       b.classList.toggle('on', d === day); b.textContent = (d === '2026-12-25' ? 'Fri 25 Dec' : 'Sat 26 Dec') + ' (' + n + ')';
     });
     [].forEach.call(document.querySelectorAll('#drvSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === drv); });
-    var list = shown(), bounds = [CONNOLLY];
+    var list = shown(), bounds = [];
     layer.clearLayers(); marks = {};
+    // workplaces of the people shown (black squares)
+    var dests = {};
+    list.forEach(function (r) { if (r.status === 'cancelled') return; var d = destOf(r); dests[d[0].toFixed(5) + ',' + d[1].toFixed(5)] = { ll: d, name: r.dest || 'Connolly Station' }; });
+    if (!Object.keys(dests).length) dests.c = { ll: CONNOLLY, name: 'Connolly Station' };
+    Object.keys(dests).forEach(function (k) {
+      var d = dests[k];
+      L.marker(d.ll, { icon: L.divIcon({ className: '', html: '<div style="width:22px;height:22px;background:#FFC72C;border:3px solid #111;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 500 })
+        .addTo(layer).bindTooltip('🏁 ' + d.name, { permanent: true, direction: 'right', offset: [10, 0], className: 'lbl' });
+      bounds.push(d.ll);
+    });
     list.forEach(function (r, i) {
       if (!r.lat || !r.lon) return;
       var ic = L.divIcon({ className: '', html: '<div class="pin" style="background:' + colorOf(r) + '"><b>' + (i + 1) + '</b></div>', iconSize: [28, 28], iconAnchor: [14, 28] });
@@ -106,13 +133,18 @@
       m.bindTooltip((i + 1) + '. ' + r.name.split(' ')[0] + ' · ' + (r.start || '?'), { permanent: true, direction: 'top', offset: [0, -26], className: 'lbl' });
       m.on('click', function () { pick(r.id, true); });
       marks[r.id] = m; bounds.push([r.lat, r.lon]);
+      // each person: a line from the pickup to the workplace
+      if (r.status !== 'cancelled') L.polyline([[r.lat, r.lon], destOf(r)], { color: r.driver === 'Driver 2' ? '#D9480F' : r.driver === 'Driver 1' ? '#1F5FBF' : '#6B7280', weight: 3, opacity: r.status === 'dropped' ? .25 : .75, dashArray: '6 7' }).addTo(layer);
     });
+    drawRoute(list);
     if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
     var open = list.filter(function (r) { return r.status !== 'cancelled'; });
     $('cnt').textContent = open.length + ' people · ' + open.filter(function (r) { return r.status === 'picked' || r.status === 'dropped'; }).length + ' picked up';
     // whole route, in shift order, ending at Connolly (Google Maps takes up to 9 stops)
     var stops = open.filter(function (r) { return r.lat && r.status !== 'picked' && r.status !== 'dropped'; }).slice(0, 9).map(function (r) { return r.lat.toFixed(6) + ',' + r.lon.toFixed(6); });
-    $('route').href = 'https://www.google.com/maps/dir/' + stops.concat(['Connolly Station, Dublin']).map(encodeURIComponent).join('/');
+    var ends = [], es = {};
+    open.forEach(function (r) { var d = destOf(r), k = d[0].toFixed(5) + ',' + d[1].toFixed(5); if (!es[k]) { es[k] = 1; ends.push(k); } });
+    $('route').href = 'https://www.google.com/maps/dir/' + stops.concat(ends.length ? ends.slice(0, 10 - Math.min(stops.length, 9)) : ['Connolly Station, Dublin']).map(encodeURIComponent).join('/');
     $('route').style.display = stops.length ? '' : 'none';
     $('list').innerHTML = list.length ? list.map(function (r, i) {
       var nav = r.lat ? 'https://www.google.com/maps/dir/?api=1&destination=' + r.lat + ',' + r.lon : '';
@@ -129,6 +161,29 @@
           sb('picked', 'Picked up') + sb('dropped', 'Dropped off') + sb('cancelled', 'Cancelled', true) +
         '</div></div>';
     }).join('') : '<div class="empty">Nobody for this day' + (drv ? ' / ' + esc(drv === '-' ? 'without a driver' : drv) : '') + ' yet.</div>';
+  }
+  // one driver chosen: the real road route through his pickups (in shift order) to the workplace(s)
+  function drawRoute(list) {
+    var stops = list.filter(function (r) { return r.lat && r.status !== 'cancelled' && r.status !== 'dropped'; });
+    if (!drv || drv === '-' || !stops.length) { routeLayer.clearLayers(); routeKey = ''; return; }
+    var pts = [], seen = {};
+    stops.filter(function (r) { return r.status !== 'picked'; }).forEach(function (r) { pts.push([r.lat, r.lon]); });
+    stops.forEach(function (r) { var d = destOf(r), k = d.join(','); if (!seen[k]) { seen[k] = 1; pts.push(d); } });
+    if (pts.length < 2) { routeLayer.clearLayers(); routeKey = ''; return; }
+    var key = drv + '|' + pts.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(';');
+    if (key === routeKey) return;
+    routeKey = key; routeLayer.clearLayers();
+    var col = drv === 'Driver 2' ? '#D9480F' : '#1F5FBF';
+    var straight = function () { L.polyline(pts, { color: col, weight: 6, opacity: .55 }).addTo(routeLayer); };
+    fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map(function (p) { return p[1] + ',' + p[0]; }).join(';') + '?overview=full&geometries=geojson')
+      .then(function (x) { return x.json(); })
+      .then(function (j) {
+        if (routeKey !== key) return;
+        if (!j || !j.routes || !j.routes.length) return straight();
+        var g = j.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+        L.polyline(g, { color: col, weight: 6, opacity: .7 }).addTo(routeLayer);
+        $('cnt').textContent += ' · route ' + Math.round(j.routes[0].distance / 1000) + ' km, ~' + Math.round(j.routes[0].duration / 60) + ' min';
+      }).catch(straight);
   }
   function pick(id, fromMap) {
     sel = id; draw();
