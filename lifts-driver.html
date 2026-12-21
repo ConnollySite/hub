@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<title>Christmas lifts · Drivers</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --ink:#111; --sub:#5F6368; --line:#DCDCD6; --bg:#F5F5F2; --blue:#1F5FBF; --blue-bg:#EAF1FB; --red:#C62828; --ok:#1E7A46; --d1:#1F5FBF; --d2:#D9480F; --none:#6B7280; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:"Helvetica Neue",Helvetica,Arial,"Segoe UI",system-ui,sans-serif; font-size:15px; display:flex; flex-direction:column; }
+  .band { background:#111; color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px; }
+  .band .t { flex:1; min-width:0; } .band .ey { font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:#A8A8A8; }
+  .band h1 { margin:1px 0 0; font-size:18px; }
+  .band button { background:transparent; color:#ddd; border:1px solid #444; font:inherit; font-size:13px; padding:6px 10px; cursor:pointer; }
+  .stripe { height:4px; background:var(--blue); flex:none; }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px 12px; background:#fff; border-bottom:1px solid var(--line); flex:none; }
+  .seg { display:inline-flex; border:1.5px solid #111; }
+  .seg button { font:inherit; font-weight:700; font-size:13.5px; padding:7px 11px; background:#fff; color:#111; border:0; border-right:1.5px solid #111; cursor:pointer; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:#111; color:#fff; }
+  .cnt { font-size:12.5px; color:var(--sub); margin-left:auto; }
+  .route { font:inherit; font-weight:700; font-size:13.5px; padding:7px 11px; background:var(--blue); color:#fff; border:0; cursor:pointer; text-decoration:none; }
+  .wrap { flex:1; min-height:0; display:flex; }
+  #map { flex:1.2; min-width:0; }
+  #list { flex:1; min-width:320px; max-width:480px; overflow:auto; border-left:2px solid #111; background:#fff; }
+  @media (max-width: 800px) { .wrap { flex-direction:column; } #map { flex:none; height:52vh; } #list { max-width:none; min-width:0; border-left:0; border-top:2px solid #111; flex:1; } body { height:auto; min-height:100%; } html { height:auto; } }
+  .it { padding:10px 12px; border-bottom:1px solid var(--line); display:grid; grid-template-columns:34px 1fr; gap:4px 10px; }
+  .it.sel { background:var(--blue-bg); }
+  .it.done { opacity:.55; }
+  .num { width:30px; height:30px; border-radius:50%; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-size:14px; grid-row:1 / span 3; }
+  .nm { font-weight:700; font-size:16px; }
+  .tm { font-weight:800; color:var(--blue); margin-right:6px; }
+  .ad { font-size:13.5px; color:#333; }
+  .nt { font-size:13px; color:var(--red); }
+  .acts { grid-column:2; display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+  .acts a, .acts button, .acts select { font:inherit; font-size:13px; font-weight:700; padding:6px 9px; border:1.5px solid #111; background:#fff; color:#111; text-decoration:none; cursor:pointer; border-radius:0; }
+  .acts .st.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .acts .st.cx.on { background:var(--red); border-color:var(--red); }
+  .home { display:inline-block; font-size:11px; font-weight:800; padding:1px 5px; background:#111; color:#fff; margin-left:4px; vertical-align:2px; }
+  .empty { padding:24px 16px; color:var(--sub); }
+  .lock { position:fixed; inset:0; background:#111; display:flex; align-items:center; justify-content:center; z-index:2000; }
+  .lock div { background:#fff; padding:22px; width:290px; border-top:4px solid var(--blue); }
+  .lock h2 { margin:0 0 10px; font-size:18px; }
+  .lock input { width:100%; font-size:24px; letter-spacing:6px; text-align:center; padding:10px; border:1.5px solid #111; margin-bottom:10px; }
+  .lock button { width:100%; padding:12px; font:inherit; font-weight:700; background:#111; color:#fff; border:0; cursor:pointer; }
+  .lock p { color:var(--red); font-size:13px; min-height:16px; margin:8px 0 0; }
+  .leaflet-tooltip.lbl { font-weight:700; font-size:12px; padding:2px 6px; border-radius:0; border:1px solid #111; box-shadow:none; }
+  .pin { width:28px; height:28px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; }
+  .pin b { transform:rotate(45deg); color:#fff; font-size:12px; font-family:Helvetica,Arial,sans-serif; }
+  #status { font-size:12px; color:var(--sub); padding:6px 12px; background:#fff; border-top:1px solid var(--line); flex:none; }
+</style>
+</head>
+<body>
+<div class="lock" id="lock"><div><h2>Christmas lifts · Drivers</h2><input id="pinIn" type="password" inputmode="numeric" maxlength="8" placeholder="PIN"><button id="pinGo">Open</button><p id="pinErr"></p></div></div>
+<div class="band"><div class="t"><div class="ey">Connolly Site · no public transport</div><h1>Christmas lifts</h1></div><button id="refresh">↻ Refresh</button><button id="out">Lock</button></div>
+<div class="stripe"></div>
+<div class="bar">
+  <div class="seg" id="daySeg"><button data-d="2026-12-25">Fri 25 Dec</button><button data-d="2026-12-26">Sat 26 Dec</button></div>
+  <div class="seg" id="drvSeg"><button data-v="">All</button><button data-v="Driver 1">Driver 1</button><button data-v="Driver 2">Driver 2</button><button data-v="-">Not given</button></div>
+  <a class="route" id="route" target="_blank" rel="noopener">Route in Google Maps</a>
+  <span class="cnt" id="cnt"></span>
+</div>
+<div class="wrap"><div id="map"></div><div id="list"></div></div>
+<div id="status">Loading…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  // Christmas Lifts backend (Apps Script /exec link)
+  var API = 'https://script.google.com/macros/s/AKfycbxvTf9CbbispMGy4hmIO6yIS3fR6wH4sNiz2nPxV1yeta8vrQpUTS64GtJrXGpu86U6QQ/exec';
+  var CONNOLLY = [53.3531, -6.2460];
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var PIN = '', rows = [], user = '', sel = '';
+  var day = (function () { var t = new Date().toISOString().slice(0, 10); return t === '2026-12-26' ? '2026-12-26' : '2026-12-25'; })();
+  var drv = ''; try { drv = localStorage.getItem('lifts_drv') || ''; } catch (e) {}
+
+  var map = L.map('map').setView(CONNOLLY, 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  L.circleMarker(CONNOLLY, { radius: 9, color: '#111', weight: 3, fillColor: '#FFC72C', fillOpacity: 1 }).addTo(map).bindTooltip('Connolly Station', { permanent: true, direction: 'right', className: 'lbl' });
+  var layer = L.layerGroup().addTo(map), marks = {};
+
+  function api(body) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function colorOf(r) { return r.status === 'dropped' || r.status === 'picked' ? '#1E7A46' : r.status === 'cancelled' ? '#9CA3AF' : r.driver === 'Driver 1' ? 'var(--d1)' : r.driver === 'Driver 2' ? 'var(--d2)' : 'var(--none)'; }
+  function shown() {
+    return rows.filter(function (r) { return r.day === day && (!drv || (drv === '-' ? !r.driver : r.driver === drv)); })
+      .sort(function (a, b) { return (a.start || '99').localeCompare(b.start || '99') || a.name.localeCompare(b.name); });
+  }
+  function draw() {
+    [].forEach.call(document.querySelectorAll('#daySeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-d') === day); });
+    [].forEach.call(document.querySelectorAll('#drvSeg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === drv); });
+    var list = shown(), bounds = [CONNOLLY];
+    layer.clearLayers(); marks = {};
+    list.forEach(function (r, i) {
+      if (!r.lat || !r.lon) return;
+      var ic = L.divIcon({ className: '', html: '<div class="pin" style="background:' + colorOf(r) + '"><b>' + (i + 1) + '</b></div>', iconSize: [28, 28], iconAnchor: [14, 28] });
+      var m = L.marker([r.lat, r.lon], { icon: ic }).addTo(layer);
+      m.bindTooltip((i + 1) + '. ' + r.name.split(' ')[0] + ' · ' + (r.start || '?'), { permanent: true, direction: 'top', offset: [0, -26], className: 'lbl' });
+      m.on('click', function () { pick(r.id, true); });
+      marks[r.id] = m; bounds.push([r.lat, r.lon]);
+    });
+    if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+    var open = list.filter(function (r) { return r.status !== 'cancelled'; });
+    $('cnt').textContent = open.length + ' people · ' + open.filter(function (r) { return r.status === 'picked' || r.status === 'dropped'; }).length + ' picked up';
+    // whole route, in shift order, ending at Connolly (Google Maps takes up to 9 stops)
+    var stops = open.filter(function (r) { return r.lat && r.status !== 'picked' && r.status !== 'dropped'; }).slice(0, 9).map(function (r) { return r.lat.toFixed(6) + ',' + r.lon.toFixed(6); });
+    $('route').href = 'https://www.google.com/maps/dir/' + stops.concat(['Connolly Station, Dublin']).map(encodeURIComponent).join('/');
+    $('route').style.display = stops.length ? '' : 'none';
+    $('list').innerHTML = list.length ? list.map(function (r, i) {
+      var nav = r.lat ? 'https://www.google.com/maps/dir/?api=1&destination=' + r.lat + ',' + r.lon : '';
+      var sb = function (v, t, cx) { return '<button class="st' + (cx ? ' cx' : '') + (r.status === v ? ' on' : '') + '" data-id="' + esc(r.id) + '" data-st="' + v + '">' + t + '</button>'; };
+      return '<div class="it' + (r.id === sel ? ' sel' : '') + (r.status === 'dropped' || r.status === 'cancelled' ? ' done' : '') + '" id="it-' + esc(r.id) + '">' +
+        '<div class="num" style="background:' + colorOf(r) + '">' + (i + 1) + '</div>' +
+        '<div><span class="tm">' + esc(r.start || '--:--') + (r.end ? '–' + esc(r.end) : '') + '</span><span class="nm">' + esc(r.name) + '</span>' + (r.home ? '<span class="home">LIFT HOME</span>' : '') + '</div>' +
+        '<div class="ad">' + esc(r.address || 'Pin on the map') + ' → <b>' + esc(r.dest || 'Connolly') + '</b></div>' +
+        (r.notes ? '<div class="nt">' + esc(r.notes) + '</div>' : '<div></div>') +
+        '<div class="acts">' +
+          '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' +
+          (nav ? '<a href="' + nav + '" target="_blank" rel="noopener">Navigate</a>' : '') +
+          '<select data-id="' + esc(r.id) + '" class="dsel"><option value="">Driver?</option><option' + (r.driver === 'Driver 1' ? ' selected' : '') + '>Driver 1</option><option' + (r.driver === 'Driver 2' ? ' selected' : '') + '>Driver 2</option></select>' +
+          sb('picked', 'Picked up') + sb('dropped', 'Dropped off') + sb('cancelled', 'Cancelled', true) +
+        '</div></div>';
+    }).join('') : '<div class="empty">Nobody for this day' + (drv ? ' / ' + esc(drv === '-' ? 'without a driver' : drv) : '') + ' yet.</div>';
+  }
+  function pick(id, fromMap) {
+    sel = id; draw();
+    var el = $('it-' + id); if (el && fromMap) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var r = rows.filter(function (x) { return x.id === id; })[0];
+    if (r && r.lat && !fromMap) map.setView([r.lat, r.lon], 15);
+  }
+  function load(first) {
+    if (!PIN) return;
+    $('status').textContent = 'Updating…';
+    return api({ action: 'list', pin: PIN }).then(function (r) {
+      if (!r || r.error) {
+        if (first) { $('pinErr').textContent = (r && r.error) || 'Could not open'; $('lock').style.display = 'flex'; try { localStorage.removeItem('lifts_pin'); } catch (e) {} }
+        $('status').textContent = (r && r.error) || 'Error'; return;
+      }
+      user = r.user; rows = r.rows || []; $('lock').style.display = 'none';
+      try { localStorage.setItem('lifts_pin', PIN); } catch (e) {}
+      $('status').textContent = 'Signed in as ' + user + ' · updated ' + r.at + ' · refreshes every minute';
+      draw();
+    }).catch(function () { $('status').textContent = 'No connection — showing the last update'; if (first) $('pinErr').textContent = 'No connection'; });
+  }
+  function save(id, fields) {
+    api({ action: 'update', pin: PIN, id: id, fields: fields }).then(function (r) {
+      if (r && r.ok) { rows = r.rows; draw(); } else alert((r && r.error) || 'Could not save');
+    }).catch(function () { alert('No connection: not saved'); });
+  }
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button.st');
+    if (b) { var r = rows.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; var v = b.getAttribute('data-st'); save(b.getAttribute('data-id'), { status: r && r.status === v ? '' : v }); return; }
+    if (e.target.closest('a,select')) return;
+    var it = e.target.closest('.it'); if (it) pick(it.id.slice(3), false);
+  });
+  $('list').addEventListener('change', function (e) { var s = e.target.closest('select.dsel'); if (s) save(s.getAttribute('data-id'), { driver: s.value }); });
+  [].forEach.call(document.querySelectorAll('#daySeg button'), function (b) { b.onclick = function () { day = b.getAttribute('data-d'); sel = ''; draw(); }; });
+  [].forEach.call(document.querySelectorAll('#drvSeg button'), function (b) { b.onclick = function () { drv = b.getAttribute('data-v'); try { localStorage.setItem('lifts_drv', drv); } catch (e) {} draw(); }; });
+  $('refresh').onclick = function () { load(false); };
+  $('out').onclick = function () { PIN = ''; try { localStorage.removeItem('lifts_pin'); } catch (e) {} $('pinIn').value = ''; $('lock').style.display = 'flex'; };
+  $('pinGo').onclick = function () { PIN = $('pinIn').value.trim(); $('pinErr').textContent = ''; load(true); };
+  $('pinIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pinGo').onclick(); });
+  try { PIN = localStorage.getItem('lifts_pin') || ''; } catch (e) {}
+  if (PIN) load(true);
+  setInterval(function () { if (PIN && !document.hidden) load(false); }, 60000);
+  window.addEventListener('resize', function () { map.invalidateSize(); });
+})();
+</script>
+</body>
+</html>
