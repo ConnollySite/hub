@@ -104,9 +104,11 @@
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function colorOf(r) { return r.status === 'dropped' || r.status === 'picked' ? '#1E7A46' : r.status === 'cancelled' ? '#9CA3AF' : r.driver === 'Driver 1' ? 'var(--d1)' : r.driver === 'Driver 2' ? 'var(--d2)' : 'var(--none)'; }
+  function tripOf(r) { return r.trip || (r.home ? 'both' : 'to'); }
+  function whenOf(r) { return tripOf(r) === 'home' ? (r.end || '99') : (r.start || '99'); }   // home-only: the time that matters is the end of the shift
   function shown() {
     return rows.filter(function (r) { return r.day === day && (!drv || (drv === '-' ? !r.driver : r.driver === drv)); })
-      .sort(function (a, b) { return (a.start || '99').localeCompare(b.start || '99') || a.name.localeCompare(b.name); });
+      .sort(function (a, b) { return whenOf(a).localeCompare(whenOf(b)) || a.name.localeCompare(b.name); });
   }
   function draw() {
     [].forEach.call(document.querySelectorAll('#daySeg button'), function (b) {
@@ -130,7 +132,7 @@
       if (!r.lat || !r.lon) return;
       var ic = L.divIcon({ className: '', html: '<div class="pin" style="background:' + colorOf(r) + '"><b>' + (i + 1) + '</b></div>', iconSize: [28, 28], iconAnchor: [14, 28] });
       var m = L.marker([r.lat, r.lon], { icon: ic }).addTo(layer);
-      m.bindTooltip((i + 1) + '. ' + r.name.split(' ')[0] + ' · ' + (r.start || '?'), { permanent: true, direction: 'top', offset: [0, -26], className: 'lbl' });
+      m.bindTooltip((i + 1) + '. ' + r.name.split(' ')[0] + ' · ' + (tripOf(r) === 'home' ? '⌂ ' + (r.end || '?') : (r.start || '?')), { permanent: true, direction: 'top', offset: [0, -26], className: 'lbl' });
       m.on('click', function () { pick(r.id, true); });
       marks[r.id] = m; bounds.push([r.lat, r.lon]);
       // each person: a line from the pickup to the workplace
@@ -141,7 +143,7 @@
     var open = list.filter(function (r) { return r.status !== 'cancelled'; });
     $('cnt').textContent = open.length + ' people · ' + open.filter(function (r) { return r.status === 'picked' || r.status === 'dropped'; }).length + ' picked up';
     // whole route, in shift order, ending at Connolly (Google Maps takes up to 9 stops)
-    var stops = open.filter(function (r) { return r.lat && r.status !== 'picked' && r.status !== 'dropped'; }).slice(0, 9).map(function (r) { return r.lat.toFixed(6) + ',' + r.lon.toFixed(6); });
+    var stops = open.filter(function (r) { return r.lat && tripOf(r) !== 'home' && r.status !== 'picked' && r.status !== 'dropped'; }).slice(0, 9).map(function (r) { return r.lat.toFixed(6) + ',' + r.lon.toFixed(6); });
     var ends = [], es = {};
     open.forEach(function (r) { var d = destOf(r), k = d[0].toFixed(5) + ',' + d[1].toFixed(5); if (!es[k]) { es[k] = 1; ends.push(k); } });
     $('route').href = 'https://www.google.com/maps/dir/' + stops.concat(ends.length ? ends.slice(0, 10 - Math.min(stops.length, 9)) : ['Connolly Station, Dublin']).map(encodeURIComponent).join('/');
@@ -151,8 +153,9 @@
       var sb = function (v, t, cx) { return '<button class="st' + (cx ? ' cx' : '') + (r.status === v ? ' on' : '') + '" data-id="' + esc(r.id) + '" data-st="' + v + '">' + t + '</button>'; };
       return '<div class="it' + (r.id === sel ? ' sel' : '') + (r.status === 'dropped' || r.status === 'cancelled' ? ' done' : '') + '" id="it-' + esc(r.id) + '">' +
         '<div class="num" style="background:' + colorOf(r) + '">' + (i + 1) + '</div>' +
-        '<div><span class="tm">' + esc(r.start || '--:--') + (r.end ? '–' + esc(r.end) : '') + '</span><span class="nm">' + esc(r.name) + '</span>' + (r.home ? '<span class="home">LIFT HOME</span>' : '') + '</div>' +
-        '<div class="ad">' + esc(r.address || 'Pin on the map') + ' → <b>' + esc(r.dest || 'Connolly') + '</b></div>' +
+        '<div><span class="tm">' + esc(r.start || '--:--') + (r.end ? '–' + esc(r.end) : '') + '</span><span class="nm">' + esc(r.name) + '</span>' + (tripOf(r) === 'home' ? '<span class="home" style="background:#7C3AED">HOME ONLY · after ' + esc(r.end || '?') + '</span>' : tripOf(r) === 'both' ? '<span class="home">+ LIFT HOME</span>' : '') + '</div>' +
+        (tripOf(r) === 'home' ? '<div class="ad">Collect at <b>' + esc(r.dest || 'Connolly') + '</b> at ' + esc(r.end || '?') + ' → home: ' + esc(r.address || 'pin on the map') + '</div>'
+          : '<div class="ad">' + esc(r.address || 'Pin on the map') + ' → <b>' + esc(r.dest || 'Connolly') + '</b></div>') +
         (r.notes ? '<div class="nt">' + esc(r.notes) + '</div>' : '<div></div>') +
         '<div class="acts">' +
           '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' +
@@ -164,7 +167,7 @@
   }
   // one driver chosen: the real road route through his pickups (in shift order) to the workplace(s)
   function drawRoute(list) {
-    var stops = list.filter(function (r) { return r.lat && r.status !== 'cancelled' && r.status !== 'dropped'; });
+    var stops = list.filter(function (r) { return r.lat && tripOf(r) !== 'home' && r.status !== 'cancelled' && r.status !== 'dropped'; });
     if (!drv || drv === '-' || !stops.length) { routeLayer.clearLayers(); routeKey = ''; return; }
     var pts = [], seen = {};
     stops.filter(function (r) { return r.status !== 'picked'; }).forEach(function (r) { pts.push([r.lat, r.lon]); });
