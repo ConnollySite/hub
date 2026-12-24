@@ -173,6 +173,7 @@
         '<div class="acts">' +
           '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' +
           (nav ? '<a href="' + nav + '" target="_blank" rel="noopener">Navigate</a>' : '') +
+          (function () { var m = String(r.address || '').match(/\b([AC-FHKNPRTV-Y]\d{2}|D6W)\s?([0-9AC-FHKNPRTV-Y]{4})\b/i); return m ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((m[1] + ' ' + m[2]).toUpperCase()) + '" target="_blank" rel="noopener">Eircode ' + esc((m[1] + ' ' + m[2]).toUpperCase()) + '</a>' : ''; })() +
           '<select data-id="' + esc(r.id) + '" class="dsel"><option value="">Car?</option>' + CARS.map(function (c) { return '<option value="' + esc(c.v) + '"' + (r.driver === c.v ? ' selected' : '') + '>' + esc(c.v) + '</option>'; }).join('') + (r.driver && !CARS.some(function (c) { return c.v === r.driver; }) ? '<option selected value="' + esc(r.driver) + '">' + esc(r.driver) + '</option>' : '') + '</select>' +
           sb('picked', 'Picked up') + sb('dropped', 'Dropped off') + sb('cancelled', 'Cancelled', true) +
         '</div></div>';

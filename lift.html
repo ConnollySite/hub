@@ -92,7 +92,9 @@
 
     <div class="card"><h2>Pickup place</h2>
       <label for="addr">Your address <small>(where the car picks you up or drops you off — street, area, Eircode)</small></label>
-      <input type="text" id="addr" autocomplete="street-address" placeholder="e.g. 12 Main Street, Swords, K67 X2Y3">
+      <input type="text" id="addr" autocomplete="street-address" placeholder="e.g. 12 Main Street, Swords, K67 X2Y3 (street + area works best)">
+      <label for="eir">Eircode <small>(7 characters, e.g. D15 X2Y3 — the driver's Google Maps finds your door with it)</small></label>
+      <input type="text" id="eir" maxlength="8" autocapitalize="characters" autocomplete="postal-code" placeholder="A65 F4E2" style="text-transform:uppercase;letter-spacing:.06em">
       <div class="btns"><button class="btn" id="find" type="button">Find on the map</button><button class="btn" id="gps" type="button">Use my location</button></div>
       <div id="map"></div>
       <div class="hint">Check the blue pin is <b>exactly where the car should stop</b>. You can drag the pin, or tap the map to move it.</div>
@@ -141,15 +143,33 @@
   map.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, map.getZoom()); mapMsg('Pin placed. ✔', 'good'); });
   function mapMsg(t, c) { $('mapMsg').textContent = t; $('mapMsg').className = 'msg ' + (c || ''); }
 
+  // Address search. Eircodes: the free map only knows some of them, so if one is not found we try the rest of the address,
+  // then the Dublin district from the Eircode (D15 -> Dublin 15) and ask the person to move the pin to the exact door.
+  var EIR = /\b([AC-FHKNPRTV-Y]\d{2}|D6W)\s?([0-9AC-FHKNPRTV-Y]{4})\b/i;
+  function geo(q) {
+    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ie&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'en' } })
+      .then(function (r) { return r.json(); }).then(function (a) { return a && a.length ? [Number(a[0].lat), Number(a[0].lon)] : null; });
+  }
   $('find').onclick = function () {
-    var q = $('addr').value.trim(); if (!q) { mapMsg('Type the address first.', 'bad'); return; }
+    var eirBox = $('eir').value.trim().toUpperCase();
+    var q = $('addr').value.trim(); if (eirBox && !EIR.test(q)) q = (q ? q + ', ' : '') + eirBox;
+    if (!q) { mapMsg('Type the address or the Eircode first.', 'bad'); return; }
     mapMsg('Looking for the address…');
-    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ie&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'en' } })
-      .then(function (r) { return r.json(); })
-      .then(function (a) {
-        if (!a || !a.length) { mapMsg('Address not found. Try the Eircode or the area name, or tap the map.', 'bad'); return; }
-        setPin(Number(a[0].lat), Number(a[0].lon), 17); mapMsg('Found. Check the pin is in the right place.', 'good');
+    var m = q.match(EIR), tries = [{ q: q, zoom: 17, ok: 'Found. Check the pin is in the right place.' }];
+    if (m) {
+      var code = (m[1] + ' ' + m[2]).toUpperCase(), rest = q.replace(m[0], '').replace(/[,\s]+$/, '').replace(/^[,\s]+/, '').trim();
+      tries[0].q = code;
+      if (rest) tries.push({ q: rest, zoom: 16, ok: 'Your Eircode is not on this free map, so we used the address. Please drag the pin to your exact door.' });
+      var rk = m[1].toUpperCase(), dub = /^D(\d{2}|6W)$/.exec(rk);
+      if (dub) tries.push({ q: 'Dublin ' + (dub[1] === '6W' ? '6W' : String(+dub[1])), zoom: 14, ok: 'Your Eircode is not on this free map. The pin is in your area (' + rk + '): please drag it to your exact door.', rough: true });
+    }
+    (function next(i) {
+      if (i >= tries.length) { mapMsg(m ? 'This Eircode is not on the free map. Type the street and area too (e.g. "Main Street, Swords"), or tap the map where the car should stop.' : 'Address not found. Try the street and area name, or tap the map.', 'bad'); return; }
+      geo(tries[i].q).then(function (ll) {
+        if (!ll) return next(i + 1);
+        setPin(ll[0], ll[1], tries[i].zoom); mapMsg(tries[i].ok, i === 0 ? 'good' : 'bad');
       }).catch(function () { mapMsg('Could not search now. Tap the map where the car should stop.', 'bad'); });
+    })(0);
   };
   $('gps').onclick = function () {
     if (!navigator.geolocation) { mapMsg('This phone cannot share its location. Tap the map instead.', 'bad'); return; }
@@ -165,7 +185,7 @@
     if (old) {
       $('name').value = old.name || ''; $('emp').value = old.empNo || ''; $('phone').value = old.phone || '';
       $('start').value = old.start || ''; $('end').value = old.end || ''; setDest(old.dest);
-      $('addr').value = old.address || ''; $('notes').value = old.notes || ''; var tr = old.trip || (old.home ? 'both' : 'to'); [].forEach.call(document.querySelectorAll('input[name=trip]'), function (x) { x.checked = x.value === tr; });
+      $('addr').value = old.addressOnly != null ? old.addressOnly : (old.address || ''); $('eir').value = old.eircode || ''; $('notes').value = old.notes || ''; var tr = old.trip || (old.home ? 'both' : 'to'); [].forEach.call(document.querySelectorAll('input[name=trip]'), function (x) { x.checked = x.value === tr; });
       [].forEach.call(document.querySelectorAll('.dayC'), function (c) { c.checked = (old.days || []).indexOf(c.value) >= 0; });
       if (old.lat && old.lon) setPin(old.lat, old.lon, 16);
     }
@@ -185,6 +205,11 @@
     if (req.phone.replace(/\D/g, '').length < 7) return msg('Please type your mobile number.', 'bad');
     if (!req.days.length) return msg('Pick the day(s) you need a lift.', 'bad');
     req.home = req.trip !== 'to';
+    var ec = $('eir').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (ec && !/^([AC-FHKNPRTV-Y]\d{2}|D6W)[0-9AC-FHKNPRTV-Y]{4}$/.test(ec)) return msg('That Eircode does not look right (7 characters, like D15 X2Y3). Check it or leave it empty.', 'bad');
+    req.eircode = ec ? ec.slice(0, 3) + ' ' + ec.slice(3) : '';
+    req.addressOnly = req.address;
+    if (req.eircode && req.address.toUpperCase().replace(/\s+/g, '').indexOf(ec) < 0) req.address = (req.address ? req.address + ', ' : '') + req.eircode;
     if (!req.start) return msg('Please give the time your shift starts.', 'bad');
     if (req.home && !req.end) return msg('Please give the time your shift ends (for the lift home).', 'bad');
     if (!pin) return msg('Please mark the pickup place on the map ("Find on the map" or "Use my location").', 'bad');
