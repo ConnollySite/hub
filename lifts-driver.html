@@ -60,7 +60,7 @@
 <div class="stripe"></div>
 <div class="bar">
   <div class="seg" id="daySeg"><button data-d="2026-12-25">Fri 25 Dec</button><button data-d="2026-12-26">Sat 26 Dec</button></div>
-  <div class="seg" id="drvSeg"><button data-v="">All</button><button data-v="Driver 1">Driver 1</button><button data-v="Driver 2">Driver 2</button><button data-v="-">Not given</button></div>
+  <div class="seg" id="drvSeg" style="flex-wrap:wrap"><button data-v="">All</button></div>
   <a class="route" id="route" target="_blank" rel="noopener">Route in Google Maps</a>
   <span class="cnt" id="cnt"></span>
 </div>
@@ -103,7 +103,20 @@
   function api(body) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
-  function colorOf(r) { return r.status === 'dropped' || r.status === 'picked' ? '#1E7A46' : r.status === 'cancelled' ? '#9CA3AF' : r.driver === 'Driver 1' ? 'var(--d1)' : r.driver === 'Driver 2' ? 'var(--d2)' : 'var(--none)'; }
+  // 25 & 26 Dec: four cars (name kept exactly as saved in the sheet; old "Driver 1/2" still show)
+  var CARS = [
+    { v: 'White Car Early – Anisse', s: 'White Early · Anisse', c: '#2563EB' },
+    { v: 'Black Car Early – Soufyane', s: 'Black Early · Soufyane', c: '#111111' },
+    { v: 'White Car Late – M. Selen', s: 'White Late · M. Selen', c: '#0891B2' },
+    { v: 'Black Car Late – M. Topcu', s: 'Black Late · M. Topcu', c: '#D9480F' }
+  ];
+  var OLD = { 'Driver 1': '#2563EB', 'Driver 2': '#D9480F' };
+  function carColor(d) { var c = CARS.filter(function (x) { return x.v === d; })[0]; return c ? c.c : (OLD[d] || '#6B7280'); }
+  (function () {
+    var seg = document.getElementById('drvSeg');
+    seg.insertAdjacentHTML('beforeend', CARS.map(function (c) { return '<button data-v="' + c.v + '"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + c.c + ';margin-right:5px;border:1px solid #999"></span>' + c.s + '</button>'; }).join('') + '<button data-v="-">Not given</button>');
+  })();
+  function colorOf(r) { return r.status === 'dropped' || r.status === 'picked' ? '#1E7A46' : r.status === 'cancelled' ? '#9CA3AF' : (r.driver ? carColor(r.driver) : 'var(--none)'); }
   function tripOf(r) { return r.trip || (r.home ? 'both' : 'to'); }
   function whenOf(r) { return tripOf(r) === 'home' ? (r.end || '99') : (r.start || '99'); }   // home-only: the time that matters is the end of the shift
   function shown() {
@@ -136,7 +149,7 @@
       m.on('click', function () { pick(r.id, true); });
       marks[r.id] = m; bounds.push([r.lat, r.lon]);
       // each person: a line from the pickup to the workplace
-      if (r.status !== 'cancelled') L.polyline([[r.lat, r.lon], destOf(r)], { color: r.driver === 'Driver 2' ? '#D9480F' : r.driver === 'Driver 1' ? '#1F5FBF' : '#6B7280', weight: 3, opacity: r.status === 'dropped' ? .25 : .75, dashArray: '6 7' }).addTo(layer);
+      if (r.status !== 'cancelled') L.polyline([[r.lat, r.lon], destOf(r)], { color: r.driver ? carColor(r.driver) : '#6B7280', weight: 3, opacity: r.status === 'dropped' ? .25 : .75, dashArray: '6 7' }).addTo(layer);
     });
     drawRoute(list);
     if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
@@ -160,7 +173,7 @@
         '<div class="acts">' +
           '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' +
           (nav ? '<a href="' + nav + '" target="_blank" rel="noopener">Navigate</a>' : '') +
-          '<select data-id="' + esc(r.id) + '" class="dsel"><option value="">Driver?</option><option' + (r.driver === 'Driver 1' ? ' selected' : '') + '>Driver 1</option><option' + (r.driver === 'Driver 2' ? ' selected' : '') + '>Driver 2</option></select>' +
+          '<select data-id="' + esc(r.id) + '" class="dsel"><option value="">Car?</option>' + CARS.map(function (c) { return '<option value="' + esc(c.v) + '"' + (r.driver === c.v ? ' selected' : '') + '>' + esc(c.v) + '</option>'; }).join('') + (r.driver && !CARS.some(function (c) { return c.v === r.driver; }) ? '<option selected value="' + esc(r.driver) + '">' + esc(r.driver) + '</option>' : '') + '</select>' +
           sb('picked', 'Picked up') + sb('dropped', 'Dropped off') + sb('cancelled', 'Cancelled', true) +
         '</div></div>';
     }).join('') : '<div class="empty">Nobody for this day' + (drv ? ' / ' + esc(drv === '-' ? 'without a driver' : drv) : '') + ' yet.</div>';
@@ -176,7 +189,7 @@
     var key = drv + '|' + pts.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(';');
     if (key === routeKey) return;
     routeKey = key; routeLayer.clearLayers();
-    var col = drv === 'Driver 2' ? '#D9480F' : '#1F5FBF';
+    var col = carColor(drv);
     var straight = function () { L.polyline(pts, { color: col, weight: 6, opacity: .55 }).addTo(routeLayer); };
     fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map(function (p) { return p[1] + ',' + p[0]; }).join(';') + '?overview=full&geometries=geojson')
       .then(function (x) { return x.json(); })
