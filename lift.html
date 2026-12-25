@@ -57,6 +57,12 @@
 <div class="stripe"></div>
 <main>
   <div class="warn" id="noApi">This form is not connected yet. Please tell your supervisor.</div>
+  <div class="cars" id="carsTop" style="background:#fff;border:2px solid #111;padding:12px 14px;margin-bottom:14px">
+      <div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5F6368;font-weight:700;margin-bottom:8px">Drivers' phones</div>
+      <a href="tel:+353868319668" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1.5px solid #111;margin-bottom:8px;text-decoration:none;color:#111;font-weight:700"><span>⚪ White Car</span><span style="font-size:18px;letter-spacing:.02em">086 831 9668</span></a>
+      <a href="tel:+353868302567" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1.5px solid #111;background:#111;color:#fff;text-decoration:none;font-weight:700"><span>⚫ Black Car</span><span style="font-size:18px;letter-spacing:.02em">086 830 2567</span></a>
+      <div style="font-size:12.5px;color:#5F6368;margin-top:8px">Tap a number to call. Running late or plans changed? Call the car.</div>
+    </div>
   <div id="form">
     <div class="intro">There is <b>no public transport on 25 and 26 December</b>. Two drivers will collect staff and bring them to their shift.
       Fill this in once — the drivers see your pickup place on their map. If something changes, just send it again with the same employee number.</div>
@@ -115,6 +121,12 @@
     <div class="big">Thank you! ✔</div>
     <dl id="sum"></dl>
     <div class="hint" style="margin-top:12px">The driver will call or text you on the number above, and may ask you to wait on the nearest main road. Need to change something? Press the button and send it again.</div>
+    <div style="margin-top:14px"><div class="cars" style="background:#fff;border:2px solid #111;padding:12px 14px;margin-bottom:14px">
+      <div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5F6368;font-weight:700;margin-bottom:8px">Drivers' phones</div>
+      <a href="tel:+353868319668" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1.5px solid #111;margin-bottom:8px;text-decoration:none;color:#111;font-weight:700"><span>⚪ White Car</span><span style="font-size:18px;letter-spacing:.02em">086 831 9668</span></a>
+      <a href="tel:+353868302567" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1.5px solid #111;background:#111;color:#fff;text-decoration:none;font-weight:700"><span>⚫ Black Car</span><span style="font-size:18px;letter-spacing:.02em">086 830 2567</span></a>
+      <div style="font-size:12.5px;color:#5F6368;margin-top:8px">Tap a number to call. Running late or plans changed? Call the car.</div>
+    </div></div>
     <button class="btn" id="again" type="button" style="width:100%;margin-top:12px">Change my request</button>
   </div>
 </main>
@@ -230,12 +242,12 @@
         $('sum').innerHTML = dd('Name', req.name + ' (' + req.empNo + ')') + dd('Day(s)', req.days.map(function (d) { return d === '2026-12-25' ? 'Fri 25 Dec' : 'Sat 26 Dec'; }).join(' + ')) +
           dd('Shift', req.start + (req.end ? ' – ' + req.end : '')) + dd('Going to', req.dest || 'Connolly Station') + dd('Pickup', req.address || 'pin on the map') +
           dd('Mobile', req.phone) + dd('Lift', req.trip === 'home' ? 'Home after my shift (one way)' : req.trip === 'both' ? 'Both ways' : 'To my shift');
-        $('form').style.display = 'none'; $('done').style.display = 'block'; window.scrollTo(0, 0);
+        $('form').style.display = 'none'; $('carsTop').style.display = 'none'; $('done').style.display = 'block'; window.scrollTo(0, 0);
       })
       ; })
       .catch(function () { $('send').disabled = false; msg('No connection. Check the internet and press Send again.', 'bad'); });
   };
-  $('again').onclick = function () { $('done').style.display = 'none'; $('form').style.display = 'block'; setTimeout(function () { map.invalidateSize(); }, 50); };
+  $('again').onclick = function () { $('done').style.display = 'none'; $('carsTop').style.display = ''; $('form').style.display = 'block'; setTimeout(function () { map.invalidateSize(); }, 50); };
 })();
 </script>
 </body>
